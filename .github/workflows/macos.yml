@@ -1,0 +1,55 @@
+name: macOS S0 build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Meridian/**'
+      - 'Meridian.xcodeproj/**'
+      - 'MeridianTests/**'
+      - 'MeridianUITests/**'
+      - 'Packages/**'
+      - 'scripts/**'
+      - '.github/workflows/macos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          sw_vers
+          uname -m
+      - name: Core correctness tests
+        run: bash scripts/test.sh core
+      - name: Native character capture and undo tests
+        run: bash scripts/test.sh native
+      - name: Build universal development app
+        run: bash scripts/build.sh
+      - name: Upload app and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: Meridian-S0-${{ github.sha }}
+          path: .build/artifacts/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload native test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Native-tests-${{ github.sha }}
+          path: .build/*.xcresult
+          if-no-files-found: ignore
+          retention-days: 7

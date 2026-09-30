@@ -1,0 +1,8 @@
+.build/
+DerivedData/
+.swiftpm/
+**/xcuserdata/
+*.xcuserstate
+.DS_Store
+*.xcresult
+test-workspaces/

@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meridian — macOS 文本编辑器原型</title>
+<style>
+/* ============================================================
+   Design Tokens — 浅色（默认）
+   ============================================================ */
+:root{
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur: 180ms;
+}
+.app{
+  /* 材质与背景 */
+  --bg-window: #f5f5f7;
+  --bg-editor: #ffffff;
+  --bg-material: rgba(246,246,248,.72);
+  --bg-material-strong: rgba(250,250,252,.88);
+  --bg-control: rgba(0,0,0,.045);
+  --bg-control-hover: rgba(0,0,0,.075);
+  --bg-active-line: rgba(0,0,0,.032);
+  /* 分隔线 */
+  --separator: rgba(0,0,0,.09);
+  --separator-strong: rgba(0,0,0,.14);
+  /* 文本 */
+  --text-1: #1d1d1f;
+  --text-2: #6e6e73;
+  --text-3: #aeaeb2;
+  /* 强调与选中 */
+  --accent: #007aff;
+  --accent-soft: rgba(0,122,255,.10);
+  --selection: rgba(0,122,255,.20);
+  --caret: #007aff;
+  /* Markdown 语法 */
+  --tk-mark: #b0b0b6;
+  --tk-heading: #1d1d1f;
+  --tk-code-bg: rgba(0,0,0,.05);
+  --tk-code: #c7254e;
+  --tk-quote-bar: #c7c7cc;
+  --tk-link: #007aff;
+  /* 控件 */
+  --traffic-close:#ff5f57; --traffic-min:#febc2e; --traffic-max:#28c840;
+  --shadow-window: 0 24px 64px rgba(0,0,0,.18), 0 2px 8px rgba(0,0,0,.08);
+  --bg-desktop: linear-gradient(160deg,#e9e9ee 0%,#dcdce4 100%);
+  --gutter-text: #b6b6bb;
+}
+/* ============================================================
+   Design Tokens — 深色
+   ============================================================ */
+.app[data-theme="dark"]{
+  --bg-window: #232325;
+  --bg-editor: #1e1e20;
+  --bg-material: rgba(38,38,42,.70);
+  --bg-material-strong: rgba(44,44,48,.88);
+  --bg-control: rgba(255,255,255,.07);
+  --bg-control-hover: rgba(255,255,255,.12);
+  --bg-active-line: rgba(255,255,255,.045);
+  --separator: rgba(255,255,255,.10);
+  --separator-strong: rgba(255,255,255,.16);
+  --text-1: #f2f2f5;
+  --text-2: #98989e;
+  --text-3: #63636a;
+  --accent: #0a84ff;
+  --accent-soft: rgba(10,132,255,.16);
+  --selection: rgba(10,132,255,.34);
+  --caret: #0a84ff;
+  --tk-mark: #5f5f66;
+  --tk-heading: #f2f2f5;
+  --tk-code-bg: rgba(255,255,255,.07);
+  --tk-code: #ff7a93;
+  --tk-quote-bar: #4a4a50;
+  --tk-link: #64a8ff;
+  --shadow-window: 0 24px 64px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.4);
+  --bg-desktop: linear-gradient(160deg,#101014 0%,#1a1a20 100%);
+  --gutter-text: #55555c;
+}
+@media (prefers-color-scheme: dark){
+  .app:not([data-theme]):not([data-theme="light"]){
+    --bg-window: #232325; --bg-editor: #1e1e20;
+    --bg-material: rgba(38,38,42,.70); --bg-material-strong: rgba(44,44,48,.88);
+    --bg-control: rgba(255,255,255,.07); --bg-control-hover: rgba(255,255,255,.12);
+    --bg-active-line: rgba(255,255,255,.045);
+    --separator: rgba(255,255,255,.10); --separator-strong: rgba(255,255,255,.16);
+    --text-1: #f2f2f5; --text-2: #98989e; --text-3: #63636a;
+    --accent: #0a84ff; --accent-soft: rgba(10,132,255,.16);
+    --selection: rgba(10,132,255,.34); --caret: #0a84ff;
+    --tk-mark: #5f5f66; --tk-heading: #f2f2f5;
+    --tk-code-bg: rgba(255,255,255,.07); --tk-code: #ff7a93;
+    --tk-quote-bar: #4a4a50; --tk-link: #64a8ff;
+    --shadow-window: 0 24px 64px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.4);
+    --bg-desktop: linear-gradient(160deg,#101014 0%,#1a1a20 100%);
+    --gutter-text: #55555c;
+  }
+}
+/* ============================================================
+   基础
+   ============================================================ */
+*{ margin:0; padding:0; box-sizing:border-box; }
+html,body{ height:100%; }
+body{
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
+  background: var(--bg-desktop);
+  display:flex; align-items:center; justify-content:center;
+  overflow:hidden;
+  transition: background var(--dur) var(--ease);
+}
+.mono{ font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+::selection{ background: var(--selection); }
+button{ font:inherit; color:inherit; background:none; border:none; cursor:pointer; }
+::-webkit-scrollbar{ width:8px; height:8px; }
+::-webkit-scrollbar-thumb{ background: var(--separator-strong); border-radius:4px; border:2px solid transparent; background-clip:content-box; }
+::-webkit-scrollbar-thumb:hover{ background: var(--text-3); border:2px solid transparent; background-clip:content-box; }
+::-webkit-scrollbar-track{ background:transparent; }
+
+/* ============================================================
+   窗口框架
+   ============================================================ */
+.app{
+  width:min(1240px, 96vw);
+  height:min(800px, 94vh);
+  background: var(--bg-window);
+  border-radius:12px;
+  box-shadow: var(--shadow-window);
+  border: 0.5px solid var(--separator);
+  display:flex; flex-direction:column;
+  overflow:hidden;
+  position:relative;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.app *{
+  transition-property: background-color, border-color, color, fill, stroke;
+  transition-duration: var(--dur);
+  transition-timing-function: var(--ease);
+}
+
+/* ============================================================
+   标题栏
+   ============================================================ */
+.titlebar{
+  height:52px; flex:none;
+  display:flex; align-items:center; gap:12px;
+  padding:0 14px;
+  background: var(--bg-material);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 0.5px solid var(--separator);
+  -webkit-app-region: drag;
+  user-select:none;
+  z-index:30;
+}
+.traffic{ display:flex; gap:8px; align-items:center; flex:none; }
+.traffic span{
+  width:12px; height:12px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  position:relative;
+}
+.traffic .c{ background:var(--traffic-close); }
+.traffic .m{ background:var(--traffic-min); }
+.traffic .x{ background:var(--traffic-max); }
+.traffic svg{ width:8px; height:8px; opacity:0; transition: opacity var(--dur) var(--ease); stroke:#5a0000; stroke-width:1.6; }
+.traffic .m svg{ stroke:#5a3d00; } .traffic .x svg{ stroke:#003d10; }
+.traffic:hover svg{ opacity:1; }
+
+/* 标签页 */
+.tabs{ display:flex; align-items:center; gap:2px; flex:1; min-width:0; overflow:hidden; }
+.tab{
+  display:flex; align-items:center; gap:6px;
+  height:30px; padding:0 10px 0 12px;
+  max-width:180px; min-width:0;
+  border-radius:7px;
+  font-size:12.5px; color:var(--text-2);
+  white-space:nowrap;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+  -webkit-app-region: no-drag;
+}
+.tab svg.doc{ width:13px; height:13px; flex:none; }
+.tab span.t{ overflow:hidden; text-overflow:ellipsis; }
+.tab .x{
+  width:16px; height:16px; border-radius:4px; flex:none;
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; transition: opacity var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.tab .x svg{ width:8px; height:8px; stroke:var(--text-2); stroke-width:1.5; }
+.tab:hover{ background: var(--bg-control); }
+.tab:hover .x{ opacity:1; }
+.tab .x:hover{ background: var(--bg-control-hover); }
+.tab.active{
+  background: var(--bg-control-hover);
+  color: var(--text-1);
+  font-weight:500;
+}
+.tab-add{
+  width:26px; height:26px; border-radius:6px; flex:none;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--text-2);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.tab-add:hover{ background: var(--bg-control); color: var(--text-1); }
+.tab-add svg{ width:12px; height:12px; stroke-width:1.8; }
+
+/* 标题栏工具按钮 */
+.tb-tools{ display:flex; gap:2px; flex:none; -webkit-app-region: no-drag; }
+.tbtn{
+  width:30px; height:28px; border-radius:6px;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--text-2);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease), transform 120ms var(--ease);
+}
+.tbtn:hover{ background: var(--bg-control); color: var(--text-1); }
+.tbtn:active{ transform: scale(.92); }
+.tbtn.on{ color: var(--accent); background: var(--accent-soft); }
+.tbtn svg{ width:15px; height:15px; stroke-width:1.6; }
+.tb-sep{ width:0.5px; height:18px; background:var(--separator-strong); margin:auto 5px; }
+
+/* ============================================================
+   主体三栏
+   ============================================================ */
+.body{ flex:1; display:flex; min-height:0; position:relative; }
+
+/* ---------- 侧边栏 ---------- */
+.sidebar{
+  width:230px; flex:none;
+  display:flex; flex-direction:column;
+  background: var(--bg-material);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-right: 0.5px solid var(--separator);
+  transition: width var(--dur) var(--ease), opacity var(--dur) var(--ease);
+  overflow:hidden;
+}
+.sidebar.collapsed{ width:0; opacity:0; border-right-width:0; }
+.side-scroll{ flex:1; overflow-y:auto; padding:10px 8px; width:230px; }
+.side-sec{ margin-bottom:18px; }
+.side-h{
+  font-size:11px; font-weight:600; letter-spacing:.04em;
+  color:var(--text-3); text-transform:uppercase;
+  padding:2px 8px 5px;
+}
+.tree-item{
+  display:flex; align-items:center; gap:5px;
+  height:26px; padding:0 8px;
+  border-radius:6px;
+  font-size:13px; color:var(--text-1);
+  cursor:pointer; user-select:none;
+  transition: background var(--dur) var(--ease);
+  white-space:nowrap;
+}
+.tree-item:hover{ background: var(--bg-control); }
+.tree-item.sel{ background: var(--accent-soft); color: var(--accent); font-weight:500; }
+.tree-item .chev{ width:12px; height:12px; flex:none; color:var(--text-3); transition: transform var(--dur) var(--ease); }
+.tree-item .chev svg{ width:10px; height:10px; stroke-width:2; }
+.tree-item.closed .chev{ transform: rotate(-90deg); }
+.tree-item svg.f{ width:14px; height:14px; flex:none; color:var(--text-2); }
+.tree-item.sel svg.f{ color:var(--accent); }
+.tree-item.folder{ color:var(--text-2); font-weight:500; }
+.tree-kids{ overflow:hidden; max-height:300px; transition: max-height var(--dur) var(--ease); }
+.tree-kids.hidden{ max-height:0; }
+.tree-kids .tree-item{ padding-left:27px; }
+.tree-item .nm{ overflow:hidden; text-overflow:ellipsis; }
+
+.outline-item{
+  display:flex; align-items:baseline; gap:6px;
+  padding:3px 8px; border-radius:6px;
+  font-size:12.5px; color:var(--text-2);
+  cursor:pointer; transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.outline-item:hover{ background:var(--bg-control); color:var(--text-1); }
+.outline-item.o2{ padding-left:22px; font-size:12px; }
+.outline-item .h{ font-size:10px; font-weight:700; color:var(--text-3); flex:none; }
+
+/* ---------- 编辑区列 ---------- */
+.center{ flex:1; display:flex; flex-direction:column; min-width:0; background:var(--bg-editor); position:relative; transition: background-color var(--dur) var(--ease); }
+
+/* 搜索替换面板 */
+.searchbar{
+  position:absolute; top:8px; right:12px; z-index:20;
+  width:min(400px, calc(100% - 24px));
+  background: var(--bg-material-strong);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border:0.5px solid var(--separator);
+  border-radius:10px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.12);
+  padding:8px;
+  display:flex; flex-direction:column; gap:6px;
+  opacity:0; transform: translateY(-8px) scale(.98);
+  pointer-events:none;
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.app[data-theme="dark"] .searchbar{ box-shadow: 0 8px 28px rgba(0,0,0,.45); }
+.searchbar.open{ opacity:1; transform:none; pointer-events:auto; }
+.s-row{ display:flex; align-items:center; gap:6px; }
+.s-input{
+  flex:1; display:flex; align-items:center; gap:6px;
+  height:28px; padding:0 8px;
+  background: var(--bg-control);
+  border:0.5px solid var(--separator);
+  border-radius:6px;
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.s-input:focus-within{ border-color: var(--accent); background: var(--bg-editor); }
+.s-input svg{ width:12px; height:12px; color:var(--text-3); flex:none; }
+.s-input input{
+  flex:1; min-width:0; border:none; outline:none; background:none;
+  font-size:13px; color:var(--text-1);
+}
+.s-input input::placeholder{ color:var(--text-3); }
+.s-count{ font-size:11px; color:var(--text-2); flex:none; min-width:44px; text-align:center; }
+.s-btn{
+  height:28px; min-width:28px; padding:0 7px; border-radius:6px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:12px; color:var(--text-2); flex:none;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.s-btn:hover{ background:var(--bg-control); color:var(--text-1); }
+.s-btn.on{ color:var(--accent); background:var(--accent-soft); }
+.s-btn svg{ width:13px; height:13px; stroke-width:1.8; }
+.s-btn.done{ color:var(--accent); font-weight:500; }
+.s-replace{ overflow:hidden; max-height:0; transition:max-height var(--dur) var(--ease); }
+.searchbar.replace .s-replace{ max-height:40px; }
+
+/* 编辑器滚动区 */
+.editor-wrap{ flex:1; overflow-y:auto; min-height:0; }
+.editor-inner{
+  display:flex; align-items:stretch;
+  max-width:860px; margin:0 auto;
+  padding:18px 24px 40vh 0;
+  min-height:100%;
+}
+.gutter{
+  flex:none; width:56px; padding-right:14px;
+  text-align:right; user-select:none;
+  font-family:"SF Mono", ui-monospace, Menlo, monospace;
+  font-size:11px; line-height:1.75; color:var(--gutter-text);
+  padding-top:2px;
+}
+.gutter div{ border-radius:3px; transition: color var(--dur) var(--ease), background var(--dur) var(--ease); }
+.gutter div.cur{ color:var(--text-1); font-weight:600; }
+.editor{
+  flex:1; min-width:0; outline:none;
+  font-family:"SF Mono", ui-monospace, Menlo, monospace;
+  font-size:13.5px; line-height:1.75; color:var(--text-1);
+  caret-color: var(--caret);
+  word-break:break-word;
+}
+.line{ min-height:1.75em; border-radius:4px; padding:0 6px; margin:0 -6px; transition: background var(--dur) var(--ease); }
+.line.cur{ background: var(--bg-active-line); }
+/* Markdown 语法着色 */
+.line .tk-mark{ color:var(--tk-mark); }
+.line.l-h1{ font-size:19px; font-weight:700; color:var(--tk-heading); line-height:1.6; }
+.line.l-h2{ font-size:16.5px; font-weight:700; color:var(--tk-heading); line-height:1.65; }
+.line.l-h3{ font-size:14.5px; font-weight:600; color:var(--tk-heading); }
+.line.l-quote{ color:var(--text-2); box-shadow: inset 2px 0 0 var(--tk-quote-bar); padding-left:12px; }
+.line.l-fence, .line.l-codeblock{ color:var(--tk-code); background:var(--tk-code-bg); }
+.line.l-hr{ color:var(--text-3); }
+.line code{
+  font-family:inherit; font-size:12.5px;
+  background:var(--tk-code-bg); color:var(--tk-code);
+  border-radius:4px; padding:1px 4px;
+}
+.line strong{ color:var(--text-1); font-weight:700; }
+.line em{ color:var(--text-1); }
+.line .tk-link{ color:var(--tk-link); text-decoration:underline; text-underline-offset:2px; }
+.line mark.hit{ background:var(--accent-soft); color:inherit; border-radius:3px; outline:0.5px solid var(--accent); }
+.line mark.hit.current{ background:var(--accent); color:#fff; }
+
+/* 空文档占位 */
+.empty-state{
+  position:absolute; inset:0; z-index:10;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+  background:var(--bg-editor);
+  opacity:0; pointer-events:none;
+  transition: opacity var(--dur) var(--ease);
+}
+.empty-state.show{ opacity:1; pointer-events:auto; }
+.empty-state svg.big{ width:52px; height:52px; color:var(--text-3); margin-bottom:4px; }
+.empty-state h3{ font-size:15px; font-weight:600; color:var(--text-1); }
+.empty-state p{ font-size:12.5px; color:var(--text-2); }
+.empty-state kbd{
+  font-family:"SF Mono", ui-monospace, Menlo, monospace; font-size:11px;
+  background:var(--bg-control); border:0.5px solid var(--separator);
+  border-radius:4px; padding:1px 5px; color:var(--text-2);
+}
+.empty-state .new-btn{
+  margin-top:8px; height:28px; padding:0 14px; border-radius:6px;
+  background:var(--accent); color:#fff; font-size:12.5px; font-weight:500;
+  transition: opacity var(--dur) var(--ease), transform 120ms var(--ease);
+}
+.empty-state .new-btn:hover{ opacity:.88; }
+.empty-state .new-btn:active{ transform:scale(.96); }
+
+/* ---------- 检查器 ---------- */
+.inspector{
+  width:250px; flex:none;
+  background: var(--bg-material);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-left:0.5px solid var(--separator);
+  overflow:hidden;
+  transition: width var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+.inspector.collapsed{ width:0; opacity:0; border-left-width:0; }
+.insp-scroll{ width:250px; height:100%; overflow-y:auto; padding:14px 14px 24px; }
+.insp-h{ font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--text-3); margin:14px 0 8px; }
+.insp-h:first-child{ margin-top:0; }
+.insp-row{ display:flex; justify-content:space-between; align-items:center; font-size:12.5px; padding:4px 0; }
+.insp-row .k{ color:var(--text-2); }
+.insp-row .v{ color:var(--text-1); font-variant-numeric:tabular-nums; }
+.stat-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.stat-card{
+  background:var(--bg-control); border:0.5px solid var(--separator);
+  border-radius:8px; padding:9px 10px;
+  transition: background var(--dur) var(--ease);
+}
+.stat-card .n{ font-size:17px; font-weight:600; color:var(--text-1); font-variant-numeric:tabular-nums; }
+.stat-card .l{ font-size:11px; color:var(--text-2); margin-top:1px; }
+.seg{
+  display:flex; background:var(--bg-control); border-radius:7px; padding:2px; gap:2px;
+}
+.seg button{
+  flex:1; height:24px; border-radius:5px; font-size:11.5px; color:var(--text-2);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.seg button.on{ background:var(--bg-editor); color:var(--text-1); font-weight:500; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.switch-row{ display:flex; justify-content:space-between; align-items:center; padding:5px 0; font-size:12.5px; color:var(--text-1); }
+.sw{
+  width:34px; height:20px; border-radius:10px; background:var(--separator-strong);
+  position:relative; transition: background var(--dur) var(--ease); flex:none;
+}
+.sw::after{
+  content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%;
+  background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.2);
+  transition: transform var(--dur) var(--ease);
+}
+.sw.on{ background:var(--accent); }
+.sw.on::after{ transform:translateX(14px); }
+
+/* ============================================================
+   状态栏
+   ============================================================ */
+.statusbar{
+  height:26px; flex:none;
+  display:flex; align-items:center; gap:14px;
+  padding:0 12px;
+  background: var(--bg-material);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-top:0.5px solid var(--separator);
+  font-size:11px; color:var(--text-2);
+  user-select:none; z-index:30;
+}
+.statusbar .grow{ flex:1; }
+.st-item{ display:flex; align-items:center; gap:4px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.st-item.clickable{ cursor:pointer; border-radius:4px; padding:1px 5px; margin:-1px -5px; transition:background var(--dur) var(--ease); }
+.st-item.clickable:hover{ background:var(--bg-control); }
+.st-item svg{ width:11px; height:11px; }
+.typing-dot{
+  display:flex; align-items:center; gap:5px; color:var(--accent);
+  opacity:0; transition: opacity var(--dur) var(--ease);
+}
+.typing-dot.show{ opacity:1; }
+.typing-dot i{ width:5px; height:5px; border-radius:50%; background:var(--accent); animation:pulse 1s var(--ease) infinite; }
+@keyframes pulse{ 0%,100%{opacity:.35;} 50%{opacity:1;} }
+
+/* ============================================================
+   窄窗口适配
+   ============================================================ */
+@media (max-width: 1020px){
+  .inspector{ position:absolute; right:0; top:0; bottom:0; z-index:25; box-shadow:-8px 0 24px rgba(0,0,0,.08); }
+  .inspector.collapsed{ box-shadow:none; }
+}
+@media (max-width: 800px){
+  .sidebar{ position:absolute; left:0; top:0; bottom:0; z-index:25; box-shadow:8px 0 24px rgba(0,0,0,.08); }
+  .sidebar.collapsed{ box-shadow:none; }
+  .tab{ max-width:130px; }
+}
+@media (max-width: 620px){
+  .tabs .tab:not(.active){ display:none; }
+  .gutter{ width:44px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app" id="app" data-theme="">
+  <!-- ============ 标题栏 ============ -->
+  <header class="titlebar">
+    <div class="traffic">
+      <span class="c"><svg viewBox="0 0 8 8" fill="none"><path d="M1.5 1.5l5 5M6.5 1.5l-5 5"/></svg></span>
+      <span class="m"><svg viewBox="0 0 8 8" fill="none"><path d="M1.5 4h5"/></svg></span>
+      <span class="x"><svg viewBox="0 0 8 8" fill="none"><path d="M1.5 6.5v-3l2.5 2 2.5-2v3"/></svg></span>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+    <div class="tb-tools">
+      <button class="tbtn" id="btnSearch" title="查找（⌘F）">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L14 14"/></svg>
+      </button>
+      <div class="tb-sep"></div>
+      <button class="tbtn" id="btnTheme" title="主题：跟随系统">
+        <svg id="themeIconAuto" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11" /><path d="M8 2.5a5.5 5.5 0 010 11z" fill="currentColor" stroke="none"/></svg>
+        <svg id="themeIconSun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" style="display:none"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></svg>
+        <svg id="themeIconMoon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" style="display:none"><path d="M13.5 9.5A5.5 5.5 0 016.5 2.5a5.5 5.5 0 107 7z"/></svg>
+      </button>
+      <button class="tbtn on" id="btnSidebar" title="切换侧边栏（⌃⌘S）">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="1.8" y="2.5" width="12.4" height="11" rx="2.5"/><path d="M6 2.5v11"/></svg>
+      </button>
+      <button class="tbtn on" id="btnInspector" title="切换检查器（⌥⌘I）">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="1.8" y="2.5" width="12.4" height="11" rx="2.5"/><path d="M10 2.5v11"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============ 主体 ============ -->
+  <div class="body">
+    <!-- 侧边栏 -->
+    <aside class="sidebar" id="sidebar">
+      <div class="side-scroll">
+        <div class="side-sec">
+          <div class="side-h">文稿</div>
+          <div class="tree-item folder" data-folder>
+            <span class="chev"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M2.5 3.5L5 6l2.5-2.5"/></svg></span>
+            <svg class="f" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 013.5 3h2L7 4.5h5.5A1.5 1.5 0 0114 6v5.5a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5v-7z"/></svg>
+            <span class="nm">Meridian 项目</span>
+          </div>
+          <div class="tree-kids">
+            <div class="tree-item sel" data-doc="design">
+              <svg class="f" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L12.5 4.5v10H4z"/><path d="M9.5 1.5v3h3M6 8h5M6 10.5h5"/></svg>
+              <span class="nm">设计规范.md</span>
+            </div>
+            <div class="tree-item" data-doc="release">
+              <svg class="f" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L12.5 4.5v10H4z"/><path d="M9.5 1.5v3h3M6 8h5M6 10.5h5"/></svg>
+              <span class="nm">发布说明.md</span>
+            </div>
+            <div class="tree-item" data-doc="notes">
+              <svg class="f" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L12.5 4.5v10H4z"/><path d="M9.5 1.5v3h3M6 8h5M6 10.5h5"/></svg>
+              <span class="nm">灵感速记.md</span>
+            </div>
+          </div>
+          <div class="tree-item folder closed" data-folder style="margin-top:2px">
+            <span class="chev"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M2.5 3.5L5 6l2.5-2.5"/></svg></span>
+            <svg class="f" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 013.5 3h2L7 4.5h5.5A1.5 1.5 0 0114 6v5.5a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5v-7z"/></svg>
+            <span class="nm">参考资料</span>
+          </div>
+          <div class="tree-kids hidden">
+            <div class="tree-item" data-doc="research">
+              <svg class="f" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L12.5 4.5v10H4z"/><path d="M9.5 1.5v3h3M6 8h5M6 10.5h5"/></svg>
+              <span class="nm">调研笔记.md</span>
+            </div>
+            <div class="tree-item" data-doc="todo">
+              <svg class="f" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L12.5 4.5v10H4z"/><path d="M9.5 1.5v3h3M6 8h5M6 10.5h5"/></svg>
+              <span class="nm">待办清单.txt</span>
+            </div>
+          </div>
+        </div>
+        <div class="side-sec">
+          <div class="side-h">大纲</div>
+          <div id="outline"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 中央编辑区 -->
+    <main class="center" id="center">
+      <!-- 搜索替换面板 -->
+      <div class="searchbar" id="searchbar">
+        <div class="s-row">
+          <button class="s-btn" id="sReplaceToggle" title="展开替换">
+            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 4.5L6 7.5L9 4.5"/></svg>
+          </button>
+          <div class="s-input">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L14 14"/></svg>
+            <input id="sQuery" type="text" placeholder="查找" spellcheck="false">
+          </div>
+          <span class="s-count" id="sCount"></span>
+          <button class="s-btn" id="sPrev" title="上一个（⇧⏎）"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 7.5L6 4.5L9 7.5"/></svg></button>
+          <button class="s-btn" id="sNext" title="下一个（⏎）"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button>
+          <button class="s-btn done" id="sDone">完成</button>
+        </div>
+        <div class="s-replace">
+          <div class="s-row">
+            <span style="width:28px;flex:none"></span>
+            <div class="s-input">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M2.5 8a5.5 5.5 0 019.5-3.8M13.5 8a5.5 5.5 0 01-9.5 3.8"/><path d="M12.5 1.8v2.6H9.9M3.5 14.2v-2.6h2.6"/></svg>
+              <input id="sReplaceInput" type="text" placeholder="替换为" spellcheck="false">
+            </div>
+            <button class="s-btn" id="sDoReplace" title="替换当前">替换</button>
+            <button class="s-btn" id="sDoReplaceAll" title="全部替换">全部</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="editor-wrap" id="editorWrap">
+        <div class="editor-inner">
+          <div class="gutter" id="gutter"></div>
+          <div class="editor" id="editor" contenteditable="true" spellcheck="false"></div>
+        </div>
+      </div>
+
+      <!-- 空文档占位 -->
+      <div class="empty-state" id="emptyState">
+        <svg class="big" viewBox="0 0 52 52" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6h16l8 8v32H14z"/><path d="M30 6v8h8"/><path d="M21 24h10M21 30h10M21 36h6"/></svg>
+        <h3>空白文稿</h3>
+        <p>直接开始输入，或按 <kbd>⇧⌘N</kbd> 新建文稿</p>
+        <button class="new-btn" id="btnFocusEditor">开始写作</button>
+      </div>
+    </main>
+
+    <!-- 检查器 -->
+    <aside class="inspector" id="inspector">
+      <div class="insp-scroll">
+        <div class="insp-h">文稿信息</div>
+        <div class="insp-row"><span class="k">文件名</span><span class="v" id="iName">设计规范.md</span></div>
+        <div class="insp-row"><span class="k">格式</span><span class="v">Markdown</span></div>
+        <div class="insp-row"><span class="k">修改于</span><span class="v" id="iMtime">刚刚</span></div>
+        <div class="insp-h">统计</div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="n" id="iChars">0</div><div class="l">字符</div></div>
+          <div class="stat-card"><div class="n" id="iWords">0</div><div class="l">字数</div></div>
+          <div class="stat-card"><div class="n" id="iLines">0</div><div class="l">行数</div></div>
+          <div class="stat-card"><div class="n" id="iRead">0 分钟</div><div class="l">阅读时长</div></div>
+        </div>
+        <div class="insp-h">编辑器</div>
+        <div class="switch-row"><span>软换行</span><button class="sw on" data-sw></button></div>
+        <div class="switch-row"><span>显示行号</span><button class="sw on" data-sw></button></div>
+        <div class="switch-row"><span>聚焦模式</span><button class="sw" data-sw></button></div>
+        <div class="insp-h">主题</div>
+        <div class="seg" id="themeSeg">
+          <button data-t="" class="on">跟随系统</button>
+          <button data-t="light">浅色</button>
+          <button data-t="dark">深色</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============ 状态栏 ============ -->
+  <footer class="statusbar">
+    <span class="typing-dot" id="typingDot"><i></i>正在输入…</span>
+    <span class="st-item" id="stPos">行 1，列 1</span>
+    <span class="st-item" id="stCount">共 0 字</span>
+    <span class="grow"></span>
+    <span class="st-item clickable" id="stTheme">跟随系统</span>
+    <span class="st-item">Markdown</span>
+    <span class="st-item">UTF-8</span>
+    <span class="st-item">LF</span>
+  </footer>
+</div>
+
+<script>
+/* ============================================================
+   数据模型
+   ============================================================ */
+const DOCS = {
+  design: { title:"设计规范.md", lines:[
+"# Meridian 设计规范",
+"",
+"> 雅致、灵动、轻盈、帅气 —— 一份写给 macOS 原生编辑器的视觉宪法。",
+"",
+"## 1. 色彩 Tokens",
+"",
+"所有颜色经由 **CSS 变量** 注入，浅色与深色共享同一套语义层：",
+"",
+"- `--bg-window` 窗口底色，承接系统桌面",
+"- `--bg-material` 毛玻璃材质层，`blur(24px) saturate(180%)`",
+"- `--separator` 0.5px 发丝分隔线，拒绝粗重描边",
+"- `--accent` 强调色 `#007AFF`，深浅主题下对比度均 ≥ 4.5",
+"",
+"## 2. 动效曲线",
+"",
+"微交互统一使用 `cubic-bezier(0.4, 0, 0.2, 1)`，时长锁定在 **150–200ms**：",
+"",
+"1. 悬停反馈——背景色淡入",
+"2. 面板展开——位移加透明度，禁止弹跳",
+"3. 主题切换——全量色彩属性同步过渡",
+"",
+"## 3. 字体与排版",
+"",
+"正文使用 *SF Pro Text*，代码与行号使用 `SF Mono`。行高 1.75，让呼吸感先于信息密度。",
+"",
+"```css",
+".editor { font: 13.5px/1.75 \"SF Mono\"; }",
+"```",
+"",
+"---",
+"",
+"留白不是空，是克制的表达。详见 [Apple HIG](https://developer.apple.com/design)。",
+""]},
+  release: { title:"发布说明.md", lines:["# Meridian 1.0 发布说明","","## 新特性","","- 双主题：跟随系统、浅色、深色","- ⌘F 搜索替换，结果实时高亮","- 侧边栏与检查器均可折叠","- 空文档占位引导","- 窄窗口自适应收纳","",""]},
+  notes: { title:"灵感速记.md", lines:["# 灵感速记","","> 随手记，别讲究。","","- 交通灯 hover 才露字形，像真的一样","- 选中色别太实，20% 透明度刚好","- **少即是多** —— 删掉那条分割线试试","",""]},
+  research: { title:"调研笔记.md", lines:["# 调研笔记","","## 竞品观察","","- BBEdit：状态栏信息密度值得借鉴","- iA Writer：聚焦模式克制而优雅","- CotEditor：轻量，启动即写","",""]},
+  todo: { title:"待办清单.txt", lines:["本周待办","","□ 联调搜索高亮","□ 检查器统计卡片对齐","□ 深色模式对比度走查","□ 窄窗口断点 800/620 验证",""]}
+};
+const state = {
+  tabs: [{ id:"design", title:DOCS.design.title }],
+  active: "design",
+  docs: JSON.parse(JSON.stringify(DOCS)),
+  untitled: 0,
+  theme: "",          // "" = auto, "light", "dark"
+  searchOpen: false,
+  hits: [], hitIdx: -1
+};
+
+/* ============================================================
+   DOM 引用
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const app=$("app"), tabsEl=$("tabs"), editor=$("editor"), gutter=$("gutter"),
+      editorWrap=$("editorWrap"), emptyState=$("emptyState"),
+      sidebar=$("sidebar"), inspector=$("inspector"),
+      searchbar=$("searchbar"), sQuery=$("sQuery"), sCount=$("sCount");
+
+/* ============================================================
+   工具
+   ============================================================ */
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const doc = () => state.docs[state.active];
+const isEmpty = d => d.lines.every(l => l.trim()==="");
+
+/* ============================================================
+   Markdown 行渲染
+   ============================================================ */
+function inlineFmt(t){
+  let h = esc(t);
+  h = h.replace(/`([^`]+)`/g, '<span class="tk-mark">`</span><code>$1</code><span class="tk-mark">`</span>');
+  h = h.replace(/\*\*([^*]+)\*\*/g, '<span class="tk-mark">**</span><strong>$1</strong><span class="tk-mark">**</span>');
+  h = h.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<span class="tk-mark">*</span><em>$1</em><span class="tk-mark">*</span>');
+  h = h.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<span class="tk-mark">[</span><span class="tk-link">$1</span><span class="tk-mark">]($2)</span>');
+  return h;
+}
+function fenceStateBefore(lines, i){
+  let f=false;
+  for(let k=0;k<i;k++) if(/^```/.test(lines[k].trim())) f=!f;
+  return f;
+}
+function lineClass(text, inFence){
+  const t = text.trim();
+  if(/^```/.test(t)) return "l-fence";
+  if(inFence) return "l-codeblock";
+  if(/^###\s/.test(t)) return "l-h3";
+  if(/^##\s/.test(t))  return "l-h2";
+  if(/^#\s/.test(t))   return "l-h1";
+  if(/^>\s?/.test(t))  return "l-quote";
+  if(/^---+$/.test(t)) return "l-hr";
+  return "";
+}
+function renderLineHTML(text, inFence){
+  const t = text.trim();
+  if(/^```/.test(t)) return `<span class="tk-mark">${esc(text)}</span>`;
+  if(inFence) return esc(text) || " ";
+  const hM = t.match(/^(#{1,3})\s(.*)$/);
+  if(hM) return `<span class="tk-mark">${hM[1]} </span>${inlineFmt(hM[2])}`;
+  if(/^>\s?/.test(t)) return `<span class="tk-mark">&gt; </span>${inlineFmt(t.replace(/^>\s?/,""))}`;
+  const lM = t.match(/^([-*])\s(.*)$/);
+  if(lM) return `<span class="tk-mark">${lM[1]} </span>${inlineFmt(lM[2])}`;
+  const oM = t.match(/^(\d+\.)\s(.*)$/);
+  if(oM) return `<span class="tk-mark">${oM[1]} </span>${inlineFmt(oM[2])}`;
+  return inlineFmt(text) || "<br>";
+}
+
+/* ============================================================
+   编辑器渲染与同步
+   ============================================================ */
+function renderAll(){
+  const d = doc(), lines = d.lines;
+  let html = "";
+  for(let i=0;i<lines.length;i++){
+    const fs = fenceStateBefore(lines,i);
+    html += `<div class="line ${lineClass(lines[i],fs)}" data-i="${i}">${renderLineHTML(lines[i],fs)}</div>`;
+  }
+  editor.innerHTML = html;
+  renderGutter(); renderOutline(); updateStats(); updateEmpty();
+}
+function renderGutter(){
+  const n = doc().lines.length;
+  let g="";
+  for(let i=1;i<=n;i++) g+=`<div data-n="${i}">${i}</div>`;
+  gutter.innerHTML = g;
+}
+function renderOutline(){
+  const d = doc(), out = $("outline"); let html="";
+  d.lines.forEach((l,i)=>{
+    const m = l.trim().match(/^(#{1,2})\s(.+)$/);
+    if(m) html += `<div class="outline-item ${m[1].length===2?'o2':''}" data-line="${i}"><span class="h">H${m[1].length}</span>${esc(m[2])}</div>`;
+  });
+  out.innerHTML = html || `<div class="outline-item" style="cursor:default">无标题结构</div>`;
+}
+function updateEmpty(){
+  emptyState.classList.toggle("show", isEmpty(doc()));
+  $("iName").textContent = doc().title;
+}
+function countWords(text){
+  const cjk = (text.match(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/g)||[]).length;
+  const latin = (text.match(/[A-Za-z0-9]+/g)||[]).length;
+  return cjk + latin;
+}
+function updateStats(){
+  const d = doc(), text = d.lines.join("\n");
+  const chars = text.replace(/\s/g,"").length;
+  const words = countWords(text);
+  $("iChars").textContent = chars.toLocaleString();
+  $("iWords").textContent = words.toLocaleString();
+  $("iLines").textContent = d.lines.length;
+  $("iRead").textContent = Math.max(1, Math.round(words/400)) + " 分钟";
+  $("stCount").textContent = `共 ${words.toLocaleString()} 字`;
+  const now = new Date();
+  $("iMtime").textContent = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+}
+
+/* 光标定位 */
+function lineEl(i){ return editor.querySelector(`.line[data-i="${i}"]`); }
+function caretOffsetIn(node){
+  const sel = getSelection(); if(!sel.rangeCount) return 0;
+  try{
+    const pre = document.createRange();
+    pre.selectNodeContents(node);
+    pre.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+    return pre.toString().length;
+  }catch(e){ return 0; }
+}
+function setCaretIn(node, offset){
+  const sel = getSelection(), r = document.createRange();
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  let n, acc=0, placed=false;
+  while(n = walker.nextNode()){
+    if(acc + n.length >= offset){ r.setStart(n, offset-acc); placed=true; break; }
+    acc += n.length;
+  }
+  if(!placed){ r.selectNodeContents(node); r.collapse(false); }
+  r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+}
+function activeLineIndex(){
+  const sel = getSelection(); if(!sel.rangeCount) return 0;
+  let n = sel.getRangeAt(0).startContainer;
+  if(n.nodeType===3) n = n.parentNode;
+  const line = n.closest ? n.closest(".line") : null;
+  return line ? +line.dataset.i : 0;
+}
+function updateCursorUI(){
+  const i = activeLineIndex();
+  const el = lineEl(i); if(!el) return;
+  const col = caretOffsetIn(el) + 1;
+  $("stPos").textContent = `行 ${i+1}，列 ${col}`;
+  editor.querySelectorAll(".line.cur").forEach(l=>l.classList.remove("cur"));
+  el.classList.add("cur");
+  gutter.querySelectorAll("div.cur").forEach(g=>g.classList.remove("cur"));
+  const g = gutter.querySelector(`div[data-n="${i+1}"]`); if(g) g.classList.add("cur");
+}
+
+/* 重着色当前行（保持光标） */
+function refreshLine(i){
+  const d = doc(), el = lineEl(i); if(!el) return;
+  const offset = caretOffsetIn(el);
+  const fs = fenceStateBefore(d.lines, i);
+  el.className = "line cur " + lineClass(d.lines[i], fs);
+  el.innerHTML = renderLineHTML(d.lines[i], fs);
+  setCaretIn(el, offset);
+}
+
+/* 输入处理 */
+let typingTimer=null, searchTimer=null;
+editor.addEventListener("input", ()=>{
+  const d = doc();
+  // 同步 DOM → 数据（浏览器 Enter 会自动产生新 div）
+  [...editor.children].forEach((c,idx)=>{
+    if(!c.classList.contains("line")){ c.className="line"; c.dataset.i=idx; }
+    c.dataset.i = idx;
+    d.lines[idx] = c.textContent;
+  });
+  d.lines.length = editor.children.length;
+  const i = activeLineIndex();
+  refreshLine(i);
+  renderGutter(); updateStats(); updateEmpty(); updateCursorUI();
+  // 输入指示
+  const dot = $("typingDot");
+  dot.classList.add("show");
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(()=>dot.classList.remove("show"), 900);
+  // 搜索高亮跟随
+  if(state.searchOpen && sQuery.value){
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runSearch, 220);
+  }
+});
+document.addEventListener("selectionchange", ()=>{
+  if(editor.contains(getSelection().anchorNode)) updateCursorUI();
+});
+
+/* ============================================================
+   标签页
+   ============================================================ */
+function renderTabs(){
+  tabsEl.innerHTML = state.tabs.map(t=>`
+    <div class="tab ${t.id===state.active?'active':''}" data-id="${t.id}">
+      <svg class="doc" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.5h5.5L12.5 4.5v10H4z"/><path d="M9.5 1.5v3h3"/></svg>
+      <span class="t">${esc(t.title)}</span>
+      <span class="x" data-close="${t.id}"><svg viewBox="0 0 8 8" fill="none"><path d="M1.5 1.5l5 5M6.5 1.5l-5 5"/></svg></span>
+    </div>`).join("")
+    + `<button class="tab-add" id="tabAdd" title="新建文稿（⇧⌘N）"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M6 1.5v9M1.5 6h9"/></svg></button>`;
+}
+function switchTab(id){
+  state.active = id;
+  if(!state.docs[id]){
+    state.docs[id] = { title: state.tabs.find(t=>t.id===id).title, lines:[""] };
+  }
+  renderTabs(); renderAll();
+  editorWrap.scrollTop = 0;
+}
+tabsEl.addEventListener("click", e=>{
+  const add = e.target.closest("#tabAdd");
+  if(add){ newDoc(); return; }
+  const close = e.target.closest("[data-close]");
+  if(close){
+    const id = close.dataset.close;
+    const idx = state.tabs.findIndex(t=>t.id===id);
+    state.tabs.splice(idx,1);
+    if(state.active===id){
+      const next = state.tabs[Math.max(0,idx-1)];
+      if(next) switchTab(next.id);
+      else { renderTabs(); }
+    } else renderTabs();
+    e.stopPropagation(); return;
+  }
+  const tab = e.target.closest(".tab");
+  if(tab) switchTab(tab.dataset.id);
+});
+function newDoc(){
+  const id = "untitled-" + (++state.untitled);
+  const title = `未命名-${state.untitled}.md`;
+  state.tabs.push({id, title});
+  state.docs[id] = { title, lines:[""] };
+  switchTab(id);
+  setTimeout(()=>editor.focus(), 60);
+}
+$("btnFocusEditor").addEventListener("click", ()=>editor.focus());
+
+/* ============================================================
+   文件树 / 大纲
+   ============================================================ */
+document.querySelectorAll("[data-folder]").forEach(f=>{
+  f.addEventListener("click", ()=>{
+    f.classList.toggle("closed");
+    f.nextElementSibling.classList.toggle("hidden");
+  });
+});
+document.querySelectorAll("[data-doc]").forEach(item=>{
+  item.addEventListener("click", ()=>{
+    document.querySelectorAll("[data-doc]").forEach(x=>x.classList.remove("sel"));
+    item.classList.add("sel");
+    const id = item.dataset.doc;
+    if(!state.tabs.find(t=>t.id===id)) state.tabs.push({id, title:DOCS[id].title});
+    switchTab(id);
+  });
+});
+$("outline").addEventListener("click", e=>{
+  const it = e.target.closest("[data-line]"); if(!it) return;
+  const el = lineEl(+it.dataset.line);
+  if(el){
+    el.scrollIntoView({behavior:"smooth", block:"center"});
+    el.style.background = "var(--accent-soft)";
+    setTimeout(()=>{ el.style.background=""; }, 900);
+  }
+});
+
+/* ============================================================
+   面板开关
+   ============================================================ */
+$("btnSidebar").addEventListener("click", ()=>{
+  sidebar.classList.toggle("collapsed");
+  $("btnSidebar").classList.toggle("on", !sidebar.classList.contains("collapsed"));
+});
+$("btnInspector").addEventListener("click", ()=>{
+  inspector.classList.toggle("collapsed");
+  $("btnInspector").classList.toggle("on", !inspector.classList.contains("collapsed"));
+});
+document.querySelectorAll("[data-sw]").forEach(sw=>{
+  sw.addEventListener("click", ()=>sw.classList.toggle("on"));
+});
+
+/* ============================================================
+   主题（跟随系统 / 浅色 / 深色）
+   ============================================================ */
+const themeNames = { "":"跟随系统", light:"浅色", dark:"深色" };
+const themeIcons = { "":"themeIconAuto", light:"themeIconSun", dark:"themeIconMoon" };
+function applyTheme(mode){
+  state.theme = mode;
+  app.setAttribute("data-theme", mode);
+  $("stTheme").textContent = themeNames[mode];
+  $("btnTheme").title = "主题：" + themeNames[mode];
+  Object.entries(themeIcons).forEach(([k,id])=>{
+    $(id).style.display = (k===mode)?"":"none";
+  });
+  document.querySelectorAll("#themeSeg button").forEach(b=>{
+    b.classList.toggle("on", b.dataset.t===mode);
+  });
+}
+$("btnTheme").addEventListener("click", ()=>{
+  const order = ["", "light", "dark"];
+  applyTheme(order[(order.indexOf(state.theme)+1)%3]);
+});
+$("themeSeg").addEventListener("click", e=>{
+  const b = e.target.closest("[data-t]"); if(b) applyTheme(b.dataset.t);
+});
+$("stTheme").addEventListener("click", ()=>$("btnTheme").click());
+
+/* ============================================================
+   搜索替换
+   ============================================================ */
+function openSearch(){
+  state.searchOpen = true;
+  searchbar.classList.add("open");
+  $("btnSearch").classList.add("on");
+  setTimeout(()=>{ sQuery.focus(); sQuery.select(); }, 60);
+}
+function closeSearch(){
+  state.searchOpen = false;
+  searchbar.classList.remove("open","replace");
+  $("btnSearch").classList.remove("on");
+  clearHits(); sQuery.value=""; sCount.textContent="";
+}
+$("btnSearch").addEventListener("click", ()=> state.searchOpen ? closeSearch() : openSearch());
+$("sDone").addEventListener("click", closeSearch);
+$("sReplaceToggle").addEventListener("click", ()=>{
+  searchbar.classList.toggle("replace");
+  $("sReplaceToggle").classList.toggle("on");
+});
+function clearHits(){
+  state.hits = []; state.hitIdx = -1;
+  // 重新渲染以剥离 <mark>
+  const d = doc();
+  for(let i=0;i<d.lines.length;i++){
+    const el = lineEl(i); if(!el) continue;
+    const fs = fenceStateBefore(d.lines,i);
+    el.className = "line " + lineClass(d.lines[i],fs);
+    el.innerHTML = renderLineHTML(d.lines[i],fs);
+  }
+}
+function runSearch(){
+  clearHits();
+  const q = sQuery.value;
+  if(!q){ sCount.textContent=""; return; }
+  const d = doc(), ql = q.toLowerCase();
+  for(let i=0;i<d.lines.length;i++){
+    const text = d.lines[i], tl = text.toLowerCase();
+    const el = lineEl(i); if(!el) continue;
+    let pos=0, parts=[], last=0, found=false;
+    while((pos = tl.indexOf(ql, last)) !== -1){
+      found = true;
+      parts.push(esc(text.slice(last,pos)));
+      parts.push(`<mark class="hit" data-h="${state.hits.length}">${esc(text.slice(pos,pos+q.length))}</mark>`);
+      state.hits.push({line:i});
+      last = pos + q.length;
+    }
+    if(found){
+      parts.push(esc(text.slice(last)));
+      el.innerHTML = parts.join("");
+    }
+  }
+  if(state.hits.length){ state.hitIdx = 0; focusHit(); }
+  else sCount.textContent = "无结果";
+}
+function focusHit(){
+  document.querySelectorAll("mark.hit.current").forEach(m=>m.classList.remove("current"));
+  const m = document.querySelector(`mark.hit[data-h="${state.hitIdx}"]`);
+  if(m){ m.classList.add("current"); m.scrollIntoView({behavior:"smooth", block:"center"}); }
+  sCount.textContent = `${state.hitIdx+1}/${state.hits.length}`;
+}
+function stepHit(dir){
+  if(!state.hits.length) return;
+  state.hitIdx = (state.hitIdx + dir + state.hits.length) % state.hits.length;
+  focusHit();
+}
+sQuery.addEventListener("input", runSearch);
+$("sNext").addEventListener("click", ()=>stepHit(1));
+$("sPrev").addEventListener("click", ()=>stepHit(-1));
+sQuery.addEventListener("keydown", e=>{
+  if(e.key==="Enter"){ e.preventDefault(); stepHit(e.shiftKey?-1:1); }
+  if(e.key==="Escape") closeSearch();
+});
+$("sDoReplaceAll").addEventListener("click", ()=>{
+  const q = sQuery.value, r = $("sReplaceInput").value;
+  if(!q) return;
+  const d = doc();
+  d.lines = d.lines.map(l=>l.split(q).join(r));
+  renderAll(); runSearch();
+});
+$("sDoReplace").addEventListener("click", ()=>{
+  const q = sQuery.value, r = $("sReplaceInput").value;
+  if(!q || !state.hits.length) return;
+  const h = state.hits[state.hitIdx], d = doc();
+  const idx = d.lines[h.line].toLowerCase().indexOf(q.toLowerCase());
+  if(idx>-1){
+    d.lines[h.line] = d.lines[h.line].slice(0,idx) + r + d.lines[h.line].slice(idx+q.length);
+    renderAll(); runSearch();
+  }
+});
+
+/* ============================================================
+   快捷键
+   ============================================================ */
+document.addEventListener("keydown", e=>{
+  const mod = e.metaKey || e.ctrlKey;
+  if(mod && e.key.toLowerCase()==="f"){ e.preventDefault(); state.searchOpen?closeSearch():openSearch(); }
+  if(mod && e.shiftKey && e.key.toLowerCase()==="n"){ e.preventDefault(); newDoc(); }
+  if(mod && e.altKey && e.key.toLowerCase()==="i"){ e.preventDefault(); $("btnInspector").click(); }
+  if(e.key==="Escape" && state.searchOpen) closeSearch();
+});
+
+/* ============================================================
+   初始化
+   ============================================================ */
+renderTabs(); renderAll(); applyTheme("");
+</script>
+</body>
+</html>

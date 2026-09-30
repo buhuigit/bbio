@@ -1,0 +1,47 @@
+{
+  "date": "2026-09-29",
+  "os": "macOS-26.5.1-x86_64-i386-64bit-Mach-O",
+  "python": "3.14.4",
+  "python_sqlite": "3.53.3",
+  "system_sqlite": "3.51.0",
+  "crash_recovery": {
+    "acknowledged_revision": 20,
+    "recovered_revision": 20,
+    "uncommitted_revision_absent": true,
+    "integrity_check": "ok"
+  },
+  "utf16": {
+    "random_edits": 2000,
+    "passed": true,
+    "limit": "Tests coordinate arithmetic, not AppKit IME or grapheme selection."
+  },
+  "fts_trigram": {
+    "保存": 0,
+    "保存草": 1,
+    "abc": 1
+  },
+  "benchmark": {
+    "whole_snapshot": {
+      "commits": 100,
+      "initial_bytes": 1048576,
+      "bytes_per_edit": 128,
+      "median_ms": 25.401,
+      "p95_ms": 27.636,
+      "wal_bytes_before_checkpoint": 107264232
+    },
+    "append_edits": {
+      "commits": 100,
+      "initial_bytes": 1048576,
+      "bytes_per_edit": 128,
+      "median_ms": 19.451,
+      "p95_ms": 21.827,
+      "wal_bytes_before_checkpoint": 440872
+    }
+  },
+  "limitations": [
+    "Python SQLite differs from system SQLite used by planned app.",
+    "Synthetic single-run timings are not application performance promises.",
+    "SIGKILL is not a power-loss test; fullfsync pragma is not hardware proof.",
+    "WAL sizes are observed file sizes, not physical SSD write counts."
+  ]
+}
