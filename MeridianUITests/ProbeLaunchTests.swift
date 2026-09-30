@@ -1,6 +1,7 @@
 import XCTest
 
 final class ProbeLaunchTests: XCTestCase {
+    @MainActor
     func testProbeLaunchesWithWarningAndEditor() {
         let app = XCUIApplication()
         app.launch()
