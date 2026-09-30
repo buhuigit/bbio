@@ -39,6 +39,12 @@ public struct TextSnapshot: Equatable, Sendable {
 
     public var text: String { String(decoding: codeUnits, as: UTF16.self) }
 
+    /// Foundation copies UTF-16 directly; avoid a generic Swift decode/bridge per scan.
+    public var foundationText: NSString {
+        guard !codeUnits.isEmpty else { return "" as NSString }
+        return codeUnits.withUnsafeBufferPointer { NSString(characters: $0.baseAddress!, length: $0.count) }
+    }
+
     public var utf16LE: Data {
         Data(codeUnits.flatMap { [UInt8(truncatingIfNeeded: $0), UInt8(truncatingIfNeeded: $0 >> 8)] })
     }

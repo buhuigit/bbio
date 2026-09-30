@@ -1,0 +1,145 @@
+{
+  "engine": "TextKit 1 native NSString primitives; explicit font",
+  "samples": {
+    "paste_1MiB": [
+      {
+        "sample": 0,
+        "load_ms": 1345.117854,
+        "edit_ms": 23.303097
+      },
+      {
+        "sample": 1,
+        "load_ms": 1171.580272,
+        "edit_ms": 16.795257
+      },
+      {
+        "sample": 2,
+        "load_ms": 1142.274294,
+        "edit_ms": 21.446293
+      },
+      {
+        "sample": 3,
+        "load_ms": 1214.679124,
+        "edit_ms": 22.69338
+      },
+      {
+        "sample": 4,
+        "load_ms": 1317.281471,
+        "edit_ms": 23.404183
+      },
+      {
+        "sample": 5,
+        "load_ms": 1238.564481,
+        "edit_ms": 24.250767
+      },
+      {
+        "sample": 6,
+        "load_ms": 1134.353479,
+        "edit_ms": 22.842562
+      },
+      {
+        "sample": 7,
+        "load_ms": 1154.222502,
+        "edit_ms": 23.670882
+      },
+      {
+        "sample": 8,
+        "load_ms": 1156.039952,
+        "edit_ms": 23.217399
+      },
+      {
+        "sample": 9,
+        "load_ms": 1275.724401,
+        "edit_ms": 22.425152
+      },
+      {
+        "sample": 10,
+        "load_ms": 1384.554399,
+        "edit_ms": 23.751185
+      },
+      {
+        "sample": 11,
+        "load_ms": 1372.353907,
+        "edit_ms": 24.669236
+      },
+      {
+        "sample": 12,
+        "load_ms": 1293.748307,
+        "edit_ms": 25.507133
+      },
+      {
+        "sample": 13,
+        "load_ms": 1323.201784,
+        "edit_ms": 28.448184
+      },
+      {
+        "sample": 14,
+        "load_ms": 1393.192337,
+        "edit_ms": 24.433943
+      },
+      {
+        "sample": 15,
+        "load_ms": 1307.44193,
+        "edit_ms": 24.509177
+      },
+      {
+        "sample": 16,
+        "load_ms": 1244.33345,
+        "edit_ms": 19.548022
+      },
+      {
+        "sample": 17,
+        "load_ms": 1184.777501,
+        "edit_ms": 24.557145
+      },
+      {
+        "sample": 18,
+        "load_ms": 1332.918068,
+        "edit_ms": 23.015769
+      },
+      {
+        "sample": 19,
+        "load_ms": 1270.376511,
+        "edit_ms": 26.065201
+      }
+    ],
+    "load_10MiB": [
+      {
+        "sample": 0,
+        "load_ms": 11532.108224,
+        "edit_ms": 103.008608
+      },
+      {
+        "sample": 1,
+        "load_ms": 12736.46984,
+        "edit_ms": 98.996659
+      },
+      {
+        "sample": 2,
+        "load_ms": 12278.638227,
+        "edit_ms": 85.247869
+      },
+      {
+        "sample": 3,
+        "load_ms": 11892.718141,
+        "edit_ms": 95.943903
+      },
+      {
+        "sample": 4,
+        "load_ms": 11519.230513,
+        "edit_ms": 90.508027
+      },
+      {
+        "sample": 5,
+        "load_ms": 12130.537797,
+        "edit_ms": 96.867763
+      },
+      {
+        "sample": 6,
+        "load_ms": 11723.639708,
+        "edit_ms": 92.956314
+      }
+    ]
+  },
+  "stopped_reason": "10 MiB many-paragraph load >11 seconds, input >100ms; stop full workload and separately compare single line."
+}

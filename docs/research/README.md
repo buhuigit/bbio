@@ -2,7 +2,7 @@
 
 日期：2026-09-29。这里区分已读文档、已运行机制实验和未验证的应用行为。
 
-2026-09-30 后续环境检查与原生小样验证见 [S0 记录](s0-bootstrap-results.md)；以下保留首次调研时的环境和实验数据。
+2026-09-30 最新结论见 [架构验证](architecture-validation.md) 与 [原生编辑报告](native-editor-results.md)，初始工程证据见 [S0 记录](s0-bootstrap-results.md)；以下保留首次调研时的环境和实验数据。
 
 ## 1. 本地检查
 

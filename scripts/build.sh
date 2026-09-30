@@ -4,6 +4,7 @@ task_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$task_root"
 xcodebuild -project Meridian.xcodeproj -scheme Meridian -configuration Release \
   -derivedDataPath .build/xcode -destination 'generic/platform=macOS' \
+  -onlyUsePackageVersionsFromResolvedFile \
   ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
 lipo .build/xcode/Build/Products/Release/Meridian.app/Contents/MacOS/Meridian -verify_arch arm64 x86_64
 mkdir -p .build/artifacts

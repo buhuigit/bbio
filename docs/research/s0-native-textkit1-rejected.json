@@ -1,0 +1,93 @@
+{
+  "engine": "TextKit 1 cached string",
+  "workload": "paste_1MiB",
+  "samples": [
+    {
+      "sample": 0,
+      "load_ms": 5902.335227,
+      "edit_ms": 875.019759
+    },
+    {
+      "sample": 1,
+      "load_ms": 5473.220835,
+      "edit_ms": 806.304217
+    },
+    {
+      "sample": 2,
+      "load_ms": 5553.500398,
+      "edit_ms": 787.551899
+    },
+    {
+      "sample": 3,
+      "load_ms": 5402.895287,
+      "edit_ms": 757.533677
+    },
+    {
+      "sample": 4,
+      "load_ms": 5404.213298,
+      "edit_ms": 787.603625
+    },
+    {
+      "sample": 5,
+      "load_ms": 5467.018173,
+      "edit_ms": 810.057447
+    },
+    {
+      "sample": 6,
+      "load_ms": 5622.060431,
+      "edit_ms": 753.257054
+    },
+    {
+      "sample": 7,
+      "load_ms": 5679.763509,
+      "edit_ms": 758.447383
+    },
+    {
+      "sample": 8,
+      "load_ms": 5471.847635,
+      "edit_ms": 907.006762
+    },
+    {
+      "sample": 9,
+      "load_ms": 6463.23695,
+      "edit_ms": 821.60327
+    },
+    {
+      "sample": 10,
+      "load_ms": 5439.087463,
+      "edit_ms": 657.908798
+    },
+    {
+      "sample": 11,
+      "load_ms": 4744.666419,
+      "edit_ms": 681.834751
+    },
+    {
+      "sample": 12,
+      "load_ms": 4892.224293,
+      "edit_ms": 665.439473
+    },
+    {
+      "sample": 13,
+      "load_ms": 4809.673782,
+      "edit_ms": 741.260291
+    },
+    {
+      "sample": 14,
+      "load_ms": 5089.520147,
+      "edit_ms": 706.200581
+    },
+    {
+      "sample": 15,
+      "load_ms": 5186.363939,
+      "edit_ms": 747.910368
+    },
+    {
+      "sample": 16,
+      "load_ms": 5167.969088,
+      "edit_ms": 801.460704
+    }
+  ],
+  "stopped_reason": "Repeated main-thread load >5 seconds and editing >750ms; comparison stopped before remaining workloads.",
+  "utf16_bytes": 1048572
+}

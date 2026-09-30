@@ -26,7 +26,7 @@ Meridian 是离线、单窗口、多标签的 macOS 文本工作区。用户无�
 优先级：内容可靠性 > 输入与搜索正确性 > 响应速度与资源占用 > 格式能力 > 视觉细节。
 
 - 应用使用 Swift + AppKit，拟定最低 macOS 14；Xcode 应用工程配合本地 MeridianCore Swift Package。
-- 编辑器首选显式 TextKit 1、NSTextView、自定义 CapturingTextStorage；是否维持该选型取决于 S0 小样结果。
+- 编辑器经 S0 对照选定显式 TextKit 2、NSTextView、自定义 CapturingTextStorage；原生 Foundation 字符串原语留在 Objective-C，Swift 捕获 revision 与 UTF-16 日志。首版每段最多 4,096 码元，正常档每段≤1,024，具体证据与人工验收状态见 research/architecture-validation.md。
 - 每文档独立正文、revision、撤销栈、选区和滚动状态；仅当前文档挂接编辑视图与布局。
 - 持久化使用系统 SQLite C API、WAL、FULL 和串行写队列；UTF-16LE 快照配合连续编辑日志。
 - 搜索使用 NSString 范围搜索；保留原文 NSRange，后台扫描并验证文档 revision 与查询 generation。

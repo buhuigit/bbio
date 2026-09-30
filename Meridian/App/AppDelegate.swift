@@ -1,4 +1,5 @@
 import AppKit
+import MeridianCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -6,7 +7,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMenus()
-        controller = ProbeWindowController()
+        do {
+            let injected = ProcessInfo.processInfo.environment["MERIDIAN_PROBE_WORKSPACE"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+            controller = ProbeWindowController(workspace: try ProbeWorkspace(override: injected))
+        } catch {
+            NSAlert(error: error).runModal()
+            NSApp.terminate(nil)
+            return
+        }
         controller?.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
     }

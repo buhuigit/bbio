@@ -89,7 +89,11 @@
 		};
 		2EB2D8158FC6EF9EB19CB439 = {
 			isa = PBXGroup;
+			sourceTree = "<group>";
 			children = (
+				ECD57B12CCF13F4118FB5BA5,
+				018DD03BA492D082534545D2,
+				97411B08AF5747576F28C277,
 				FBAC4E0950DD0AD7848835F9,
 				C1D6367A5124A7A14816A2AF,
 				D48B84561F7F8DB7B731AF9D,
@@ -100,8 +104,9 @@
 				75C1AEF6DA12E00657BC0054,
 				8F7A5AEB276861EFD77C0C3E,
 				FE0A091FDBFB3E9C31B7A1BD,
+				67646EE5E0F6B3BB22A65870,
+				1B89AE40ED1209CC5FB1721E,
 			);
-			sourceTree = "<group>";
 		};
 		EEFA2ADC05792F5C1C1A6481 = {
 			isa = XCLocalSwiftPackageReference;
@@ -142,12 +147,14 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CEFDC4E89500B7414135A9BB,
 				86516D1A17ACF8C7A1D76679,
 				7ADBB4FCDC4204BE5CA78983,
 				A336E63A7433A4BE08C5019A,
 				70CBD3E4F6D6DC295144F803,
 				EC220B808FFD347C4A7A2BE1,
 				E3B29DF1FCEAD344F24F7778,
+				C9BBC1A4F50419EF7A2B41D4,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -165,6 +172,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6F9C0AE9553AEA89B67565EF,
+				1537A2EC46AE7C9938CE00D5,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -224,22 +232,23 @@
 		A5DCBF5AB723434762B4D288 = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = E5A4DE51BCBA924C2780E277;
+			productReference = 8F6879F60802C98D402142A7;
+			productType = "com.apple.product-type.application";
+			packageProductDependencies = (
+				8C17BD99F0138FFFA32CCCA4,
+				1CBE15C9F106FA4C92200C2C,
+			);
+			productName = Meridian;
 			buildPhases = (
 				F370BD676D6D57BC23554BC6,
 				2506C7F8F1B8F692C21F632A,
 				836D4132FC7629B950CEF0D1,
 			);
-			buildRules = (
-			);
 			dependencies = (
 			);
 			name = Meridian;
-			packageProductDependencies = (
-				8C17BD99F0138FFFA32CCCA4,
+			buildRules = (
 			);
-			productName = Meridian;
-			productReference = 8F6879F60802C98D402142A7;
-			productType = "com.apple.product-type.application";
 		};
 		D71D0DC5F5FE53C8F214CA4F = {
 			isa = PBXBuildFile;
@@ -250,6 +259,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D71D0DC5F5FE53C8F214CA4F,
+				3FE6032024336178D7540E79,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -266,7 +276,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				68CF4C757328900B50407F26,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -337,23 +346,22 @@
 		D50199E39831C4C31A3945C6 = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 58CE53281247B8180B38E802;
+			productReference = 091C33782A493FAC390361CC;
+			productType = "com.apple.product-type.bundle.unit-test";
+			packageProductDependencies = (
+			);
+			productName = MeridianTests;
 			buildPhases = (
 				A72287B701EEC6854F195DF0,
 				3CD2F9D13452021388BED978,
 				D5D02B82EC0525757813676C,
 			);
-			buildRules = (
-			);
 			dependencies = (
 				F9BBBD24238491E44D3B1616,
 			);
 			name = MeridianTests;
-			packageProductDependencies = (
-				419A62976D19B7A7EFA6A04F,
+			buildRules = (
 			);
-			productName = MeridianTests;
-			productReference = 091C33782A493FAC390361CC;
-			productType = "com.apple.product-type.bundle.unit-test";
 		};
 		B1033280E8D82D0317F5E757 = {
 			isa = PBXBuildFile;
@@ -507,6 +515,66 @@
 				D50199E39831C4C31A3945C6,
 				38173ABBD4A10095132B6E5F,
 			);
+		};
+		3FE6032024336178D7540E79 = {
+			isa = PBXBuildFile;
+			fileRef = 1B89AE40ED1209CC5FB1721E;
+		};
+		1CBE15C9F106FA4C92200C2C = {
+			isa = XCSwiftPackageProductDependency;
+			package = EEFA2ADC05792F5C1C1A6481;
+			productName = MeridianProbeSupport;
+		};
+		1B89AE40ED1209CC5FB1721E = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "MeridianTests/NativeProbeTests.swift";
+			sourceTree = SOURCE_ROOT;
+		};
+		C9BBC1A4F50419EF7A2B41D4 = {
+			isa = PBXBuildFile;
+			fileRef = 67646EE5E0F6B3BB22A65870;
+		};
+		9D16CC81BC4924A77DBBA097 = {
+			isa = XCSwiftPackageProductDependency;
+			package = EEFA2ADC05792F5C1C1A6481;
+			productName = MeridianProbeSupport;
+		};
+		4098C55C533FAFA2A52DE062 = {
+			isa = PBXBuildFile;
+			productRef = 9D16CC81BC4924A77DBBA097;
+		};
+		1537A2EC46AE7C9938CE00D5 = {
+			isa = PBXBuildFile;
+			productRef = 1CBE15C9F106FA4C92200C2C;
+		};
+		67646EE5E0F6B3BB22A65870 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Meridian/App/ProbePreviewHost.swift";
+			sourceTree = SOURCE_ROOT;
+		};
+		ECD57B12CCF13F4118FB5BA5 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Meridian/Editor/MeridianTextStorageBase.h";
+			sourceTree = SOURCE_ROOT;
+		};
+		018DD03BA492D082534545D2 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.objc;
+			path = "Meridian/Editor/MeridianTextStorageBase.m";
+			sourceTree = SOURCE_ROOT;
+		};
+		97411B08AF5747576F28C277 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Meridian/Editor/Meridian-Bridging-Header.h";
+			sourceTree = SOURCE_ROOT;
+		};
+		CEFDC4E89500B7414135A9BB = {
+			isa = PBXBuildFile;
+			fileRef = 018DD03BA492D082534545D2;
 		};
 	};
 	rootObject = 98F54143AB4E86B28C3AFEE0;

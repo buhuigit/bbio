@@ -10,13 +10,29 @@ case "${1:-core}" in
   native)
     xcodebuild -project Meridian.xcodeproj -scheme Meridian -configuration Debug \
       -derivedDataPath .build/xcode-tests -destination 'platform=macOS' \
+      -onlyUsePackageVersionsFromResolvedFile \
       -resultBundlePath ".build/native-$(date +%Y%m%d-%H%M%S).xcresult" \
-      -only-testing:MeridianTests CODE_SIGNING_ALLOWED=NO test
+      -only-testing:MeridianTests/CapturingTextStorageTests CODE_SIGNING_ALLOWED=NO test
+    ;;
+  native-s0|native-s0-check)
+    task_extra=()
+    if [[ "${1}" == native-s0-check ]]; then
+      task_extra=("-skip-testing:MeridianTests/NativeProbeTests/testVisibleLayoutAndEditingWorkloadsRecordTwentyReleaseSamples")
+    fi
+    task_arch="$(uname -m)"
+    xcodebuild -project Meridian.xcodeproj -scheme Meridian -configuration Release \
+      -derivedDataPath .build/xcode-s0-fresh \
+      -onlyUsePackageVersionsFromResolvedFile \
+      -destination "platform=macOS,arch=$task_arch" \
+      -resultBundlePath ".build/s0-native-$(date +%Y%m%d-%H%M%S).xcresult" \
+      -only-testing:MeridianTests "${task_extra[@]}" ARCHS="$task_arch" ONLY_ACTIVE_ARCH=YES \
+      ENABLE_TESTABILITY=YES CODE_SIGNING_ALLOWED=NO test
     ;;
   ui)
     xcodebuild -project Meridian.xcodeproj -scheme Meridian -configuration Debug \
       -derivedDataPath .build/xcode-tests -destination 'platform=macOS' \
+      -onlyUsePackageVersionsFromResolvedFile \
       -only-testing:MeridianUITests CODE_SIGNING_ALLOWED=NO test
     ;;
-  *) echo 'Usage: scripts/test.sh [core|native|ui]' >&2; exit 2 ;;
+  *) echo 'Usage: scripts/test.sh [core|native|native-s0|native-s0-check|ui]' >&2; exit 2 ;;
 esac

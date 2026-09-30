@@ -11,3 +11,5 @@ INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
 INFOPLIST_KEY_NSPrincipalClass = NSApplication
 ENABLE_HARDENED_RUNTIME = YES
 CODE_SIGNING_ALLOWED = NO
+
+SWIFT_OBJC_BRIDGING_HEADER = Meridian/Editor/Meridian-Bridging-Header.h

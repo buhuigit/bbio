@@ -38,8 +38,12 @@ jobs:
         run: bash scripts/test.sh core
       - name: Native character capture and undo tests
         run: bash scripts/test.sh native
+      - name: Isolated storage and search mechanism smoke
+        run: bash scripts/probes.sh 1
       - name: Build universal development app
         run: bash scripts/build.sh
+      - name: Launch app without test library paths
+        run: bash scripts/standalone-launch.sh .build/xcode/Build/Products/Release/Meridian.app
       - name: Upload app and checksum
         uses: actions/upload-artifact@v4
         with:
@@ -56,3 +60,11 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
+      - name: Upload mechanism measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mechanism-probes-${{ github.sha }}
+          path: .build/probe-results/*.json
+          if-no-files-found: ignore
+          retention-days: 14

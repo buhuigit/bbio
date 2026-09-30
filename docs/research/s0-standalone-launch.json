@@ -1,0 +1,6 @@
+{
+  "dyld_test_overrides_removed" : true,
+  "own_window_visible" : true,
+  "passed" : true,
+  "standalone_process_alive_after_5s" : true
+}
