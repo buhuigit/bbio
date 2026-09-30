@@ -53,5 +53,6 @@ jobs:
         with:
           name: Native-tests-${{ github.sha }}
           path: .build/*.xcresult
+          include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
