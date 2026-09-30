@@ -5,7 +5,7 @@ cd "$task_root"
 xcodebuild -project Meridian.xcodeproj -scheme Meridian -configuration Release \
   -derivedDataPath .build/xcode -destination 'generic/platform=macOS' \
   ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
-lipo -verify_arch arm64 x86_64 .build/xcode/Build/Products/Release/Meridian.app/Contents/MacOS/Meridian
+lipo .build/xcode/Build/Products/Release/Meridian.app/Contents/MacOS/Meridian -verify_arch arm64 x86_64
 mkdir -p .build/artifacts
 {
   git rev-parse HEAD
