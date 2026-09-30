@@ -14,7 +14,11 @@
 
 ## 验证记录
 
-待本节点验证完成后填入实际结果，不提前勾选。
+- 本机 Xcode 26.6 / Swift 6.3.3 / macOS 26.5.1 / 当前进程 x86_64。
+- `bash scripts/test.sh core`：7 项 XCTest 通过，0 失败；含固定 seed=20260930 的 10,000 次码元级随机编辑、CRLF/CR/LF、非法范围、原始码元编码往返、中文/emoji/跨行和 Unicode 大小写搜索范围检查。
+- `xcodebuild -list -project Meridian.xcodeproj`：成功解析本地 Package、应用/单元/UI 三个 target 和共享 scheme；此检查不等于应用构建。
+- 工程文件与构建脚本静态检查通过。
+- GitHub 原生测试和 Universal 构建结果：等待首轮运行，完成后补记录。
 
 ## 后续必须验证
 

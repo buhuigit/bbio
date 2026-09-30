@@ -16,6 +16,12 @@ final class CapturingTextStorage: NSTextStorage {
 
     required init?(coder: NSCoder) { fatalError("Use init(documentID:)") }
 
+    // Documents are constructed with explicit identities; AppKit paste converts text
+    // through NSTextView rather than creating a second storage from a pasteboard.
+    required init?(pasteboardPropertyList propertyList: Any, ofType type: NSPasteboard.PasteboardType) {
+        return nil
+    }
+
     override var string: String { backing.string }
 
     override func attributes(at location: Int, effectiveRange range: NSRangePointer?) -> [NSAttributedString.Key: Any] {
