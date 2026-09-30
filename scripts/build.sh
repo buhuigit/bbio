@@ -15,5 +15,5 @@ mkdir -p .build/artifacts
   lipo -archs .build/xcode/Build/Products/Release/Meridian.app/Contents/MacOS/Meridian
 } > .build/artifacts/BUILD_INFO.txt
 ditto -c -k --sequesterRsrc --keepParent .build/xcode/Build/Products/Release/Meridian.app \
-  .build/artifacts/Meridian-S0-universal.zip
-shasum -a 256 .build/artifacts/Meridian-S0-universal.zip > .build/artifacts/SHA256SUMS.txt
+  .build/artifacts/Meridian-development-universal.zip
+shasum -a 256 .build/artifacts/Meridian-development-universal.zip > .build/artifacts/SHA256SUMS.txt

@@ -5,6 +5,8 @@ public enum TextError: Error, Equatable {
     case invalidUTF16ByteCount
     case revisionMismatch
     case revisionOverflow
+    case resourceLimit
+    case invalidUnicode
 }
 
 public struct EditOperation: Equatable, Sendable {
@@ -46,10 +48,19 @@ public struct TextSnapshot: Equatable, Sendable {
     }
 
     public var utf16LE: Data {
-        Data(codeUnits.flatMap { [UInt8(truncatingIfNeeded: $0), UInt8(truncatingIfNeeded: $0 >> 8)] })
+        var data = Data(count: codeUnits.count * 2)
+        data.withUnsafeMutableBytes { raw in
+            let bytes = raw.bindMemory(to: UInt8.self)
+            for (i, unit) in codeUnits.enumerated() {
+                bytes[i * 2] = UInt8(truncatingIfNeeded: unit)
+                bytes[i * 2 + 1] = UInt8(truncatingIfNeeded: unit >> 8)
+            }
+        }
+        return data
     }
 
     public static func decodeUTF16LE(_ data: Data) throws -> [UInt16] {
+        guard data.count <= TextLimits.maximumCodeUnits * 2 else { throw TextError.resourceLimit }
         guard data.count.isMultiple(of: 2) else { throw TextError.invalidUTF16ByteCount }
         let bytes = Array(data)
         return stride(from: 0, to: bytes.count, by: 2).map {
@@ -67,6 +78,8 @@ public struct TextSnapshot: Equatable, Sendable {
               edit.range.length <= codeUnits.count - edit.range.location else {
             throw TextError.invalidRange
         }
+        guard edit.replacement.count <= TextLimits.maximumEditCodeUnits else { throw TextError.resourceLimit }
+        try TextLimits.validateSize(codeUnits.count - edit.range.length + edit.replacement.count)
         codeUnits.replaceSubrange(
             edit.range.location..<(edit.range.location + edit.range.length),
             with: edit.replacement

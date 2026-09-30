@@ -7,7 +7,8 @@ let package = Package(
     products: [
         .library(name: "MeridianCore", type: .static, targets: ["MeridianCore"]),
         .library(name: "MeridianProbeSupport", type: .static, targets: ["MeridianProbeSupport"]),
-        .executable(name: "MeridianProbes", targets: ["MeridianProbes"])
+        .executable(name: "MeridianProbes", targets: ["MeridianProbes"]),
+        .executable(name: "MeridianReliability", targets: ["MeridianReliability"])
     ],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-markdown.git", exact: "0.6.0"),
@@ -16,9 +17,10 @@ let package = Package(
     ],
     targets: [
         .systemLibrary(name: "CSQLite"),
-        .target(name: "MeridianCore", dependencies: [.product(name: "Markdown", package: "swift-markdown")]),
+        .target(name: "MeridianCore", dependencies: ["CSQLite", .product(name: "Markdown", package: "swift-markdown")]),
         .target(name: "MeridianProbeSupport", dependencies: ["MeridianCore", "CSQLite"]),
         .executableTarget(name: "MeridianProbes", dependencies: ["MeridianCore", "MeridianProbeSupport"]),
+        .executableTarget(name: "MeridianReliability", dependencies: ["MeridianCore"]),
         .testTarget(name: "MeridianCoreTests", dependencies: ["MeridianCore", "MeridianProbeSupport"])
     ],
     swiftLanguageModes: [.v6]

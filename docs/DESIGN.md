@@ -204,6 +204,7 @@ CREATE TABLE documents (
   durable_revision INTEGER NOT NULL DEFAULT 0,
   snapshot_utf16 BLOB NOT NULL,
   snapshot_sha256 BLOB NOT NULL,
+  durable_sha256 BLOB NOT NULL,
   file_url TEXT,
   file_identity BLOB,
   bookmark BLOB,
@@ -220,8 +221,13 @@ CREATE TABLE edits (
   location_utf16 INTEGER NOT NULL,
   removed_length_utf16 INTEGER NOT NULL,
   inserted_utf16 BLOB NOT NULL,
+  record_sha256 BLOB NOT NULL,
   created_at REAL NOT NULL,
   PRIMARY KEY(doc_id, revision)
+);
+CREATE TABLE commit_receipts (
+  batch_id TEXT PRIMARY KEY,
+  digest BLOB NOT NULL
 );
 CREATE TABLE tabs (
   doc_id TEXT PRIMARY KEY REFERENCES documents(id),
@@ -242,6 +248,8 @@ CREATE TABLE workspace_state (
 ```
 
 `documents` 是文档身份和已提交版本的来源；snapshot_utf16 是某个版本的正文，不是每次按键覆盖的当前全文。首版以 UTF-16LE BLOB 保存，校验 BLOB 偶数字节长度，禁止非法范围回放。选择区/滚动锚点可独立合批，恢复时裁剪到正文范围，不阻挡正文提交。
+
+S1开发schema版本为2，v1旧结构用于迁移测试，尚无已发布的用户数据库。`durable_sha256`校验恢复后的完整正文，`record_sha256`校验每条操作身份/范围/码元；批次收据在同一事务写入，支持COMMIT返回结果不明确后的准确重连核对。收据只保留摘要，当前未自动回收，长期增长纳入S5观测。S0的临时probe库不伪装成这个正式schema。
 
 schema 版本使用 `PRAGMA user_version`；所有参数绑定，用户文本不得拼接进 SQL。新建文档时在一个事务创建初始快照与标签。活跃标签变化可延迟不超过 1 秒保存；关闭/退出时强制提交。元信息事务不能把 durable_revision 更新成尚未写入的值。
 

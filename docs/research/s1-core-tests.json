@@ -1,0 +1,13 @@
+{
+  "date": "2026-09-30",
+  "command": "bash scripts/test.sh core",
+  "passed": true,
+  "test_count": 37,
+  "failures": 0,
+  "random_edit_seed": 20260930,
+  "random_edit_count": 10000,
+  "swift_language_mode": 6,
+  "minimum_deployment_target": "macOS 14",
+  "runtime_environment": "macOS 26.5.1, x86_64 process, Xcode 26.6 / Swift 6.3.3",
+  "scope": "core including asynchronous worker; no formal GUI exit or physical device failures"
+}

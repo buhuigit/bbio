@@ -1,4 +1,4 @@
-name: macOS S0 build
+name: macOS build and core checks
 
 on:
   push:
@@ -40,6 +40,8 @@ jobs:
         run: bash scripts/test.sh native
       - name: Isolated storage and search mechanism smoke
         run: bash scripts/probes.sh 1
+      - name: S1 isolated crash recovery smoke
+        run: bash scripts/reliability.sh 6
       - name: Build universal development app
         run: bash scripts/build.sh
       - name: Launch app without test library paths
@@ -47,7 +49,7 @@ jobs:
       - name: Upload app and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: Meridian-S0-${{ github.sha }}
+          name: Meridian-${{ github.sha }}
           path: .build/artifacts/
           if-no-files-found: error
           retention-days: 14
