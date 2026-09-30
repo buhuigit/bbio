@@ -12,7 +12,7 @@
 - [x] 编写详细设计、数据流、存储协议和首版范围。
 - [x] 核查 Apple 文本/退出接口、SQLite WAL/同步/备份、FTS5、JSON/CSV 规范和 Markdown 解析器来源。
 - [x] 执行存储机制探针，提交脚本和原始结果；详见 [研究记录](research/README.md)。
-- [x] 确认当前命令行无可用 Xcode 工具链，记为原生验证前置条件。
+- [x] 2026-09-29 调研时确认无可用 Xcode 工具链；2026-09-30 已复查可用，环境与首轮验证见 [S0 记录](research/s0-bootstrap-results.md)。
 - [ ] 原生架构验证、应用实现和发布验收。上面的调研不替代这些工作。
 
 ## S0. 开发环境与高风险小样（P0）
@@ -21,18 +21,20 @@
 
 ### S0-01 工具链与构建入口
 
-- [ ] 准备完整 Xcode，记录版本、SDK、Swift 版本与实际运行架构；安装属于后续环境工作，本设计阶段未执行。
-- [ ] 建立 `Meridian.xcodeproj`、应用 target、单元测试 target、UI 测试 target 和本地 `Packages/MeridianCore`。
-- [ ] 设拟定最低系统为 macOS 14；开启严格并发检查。选择 Swift 语言模式后锁定，不凭工具链名字推断模式。
-- [ ] 建立 `.gitignore`，忽略构建结果、个人 Xcode 状态、测试工作区；原型和设计文档保留。
-- [ ] 提供 `scripts/build.sh` 和 `scripts/test.sh`，可以从干净检出构建到项目内 `.build/`；不依赖个人绝对路径。
+- [x] 准备完整 Xcode，记录版本、SDK、Swift 版本与实际运行架构；本机与 GitHub 环境见 [S0 记录](research/s0-bootstrap-results.md)。
+- [x] 建立 `Meridian.xcodeproj`、应用 target、单元测试 target、UI 测试 target 和本地 `Packages/MeridianCore`；GitHub 已编译全部 target，UI 测试尚未执行。
+- [x] 设拟定最低系统为 macOS 14；开启严格并发检查。明确锁定 Swift 6 语言模式，最低系统实际运行仍待验证。
+- [x] 建立 `.gitignore`，忽略构建结果、个人 Xcode 状态、测试工作区；原型和设计文档保留。
+- [x] 提供 `scripts/build.sh` 和 `scripts/test.sh`，GitHub 从干净检出构建到项目内 `.build/`；不依赖个人绝对路径。
 - [ ] 应用默认 bundle ID 和显示名集中配置；测试注入独立工作区路径，绝不能操作日常真实草稿库。
+
+已集中配置应用身份；当前内存小样不访问草稿库，正式存储路径注入待接入。S0-01 的启动交互/UI 冒烟尚待人工或测试机验收，不因构建成功提前标记完整出口通过。
 
 验收：空白 .app 能启动；核心单测可运行；记录开发环境。只有命令行工具不等于已经能完成签名、公证和 GUI 测试。
 
 ### S0-02 NSTextView / NSTextStorage 小样
 
-- [ ] 显式创建 TextKit 1 编辑视图；建立自定义 CapturingTextStorage，记录所有字符变更和 UTF-16 范围。
+- [x] 显式创建 TextKit 1 编辑视图；建立自定义 CapturingTextStorage，字符替换原语记录 revision 和 UTF-16 范围；原生捕获/回放测试通过，真实输入渠道仍按下一项验收。
 - [ ] 按实际输入、粘贴、删除、拖动文字、撤销/重做、程序替换逐项检查事件完整性；属性变化不得进入正文日志。
 - [ ] 两个文档交替编辑/撤销至少 100 次，验证每文档 UndoManager、文本存储、选区和滚动状态互不串用。
 - [ ] 测中文组合文字、候选选择/取消、emoji、组合重音、CRLF 和输入法切换；高亮不重设全文。

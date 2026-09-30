@@ -14,11 +14,17 @@
 
 ## 验证记录
 
-- 本机 Xcode 26.6 / Swift 6.3.3 / macOS 26.5.1 / 当前进程 x86_64。
+- 本机 Xcode 26.6 / macOS SDK 26.5 / Swift 6.3.3 / macOS 26.5.1 / 当前进程 x86_64。
 - `bash scripts/test.sh core`：7 项 XCTest 通过，0 失败；含固定 seed=20260930 的 10,000 次码元级随机编辑、CRLF/CR/LF、非法范围、原始码元编码往返、中文/emoji/跨行和 Unicode 大小写搜索范围检查。
 - `xcodebuild -list -project Meridian.xcodeproj`：成功解析本地 Package、应用/单元/UI 三个 target 和共享 scheme；此检查不等于应用构建。
 - 工程文件与构建脚本静态检查通过。
-- GitHub 原生测试和 Universal 构建结果：等待首轮运行，完成后补记录。
+- GitHub 固定 Xcode 16.4 / SDK 15.5 / Swift 6.1.2 / macOS 15.7.9 / arm64 runner，明确使用 Swift 6 语言模式。
+- [成功运行 36673208823](https://github.com/buhuigit/bbio/actions/runs/36673208823)，源码 `75ea14d`：7 项核心测试与 2 项原生 XCTest 通过，0 失败；字符捕获/属性不记录/恢复不记录验证通过，两文档交替编辑、撤销、重做 100 次互不串档。
+- 同次运行完成 Release 构建，日志确认应用可执行文件合并 arm64 与 x86_64；开发包及 SHA-256 已上传。双架构构建不等于 Intel/macOS 14 已实际运行验证。
+- UI 冒烟 target 已编译，但没有执行 GUI 自动化；真实中文输入法和完整操作渠道不能从上述测试推断通过。
+- 首两轮构建分别发现 NSTextStorage 必需初始化入口遗漏、UI 冒烟测试缺少 MainActor 标注，已修复并通过上述运行。Swift 6 检查保持开启。
+- [本节点最终成功运行 36673653702](https://github.com/buhuigit/bbio/actions/runs/36673653702)，源码 `9e7bc8b`：核心测试、原生测试、Universal 构建、双架构校验和产物上传全部成功。开发包附带 SHA-256 与构建环境记录，原生 xcresult 报告独立上传。
+- 构建优先在 GitHub 运行；本机本阶段仅执行轻量核心测试、工程入口检查与脚本静态检查，没有本机完整应用构建。
 
 ## 后续必须验证
 
