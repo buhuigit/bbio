@@ -210,8 +210,10 @@ final class NativeProbeTests: XCTestCase {
         let id = document.id
         let database = workspace.database
         let recovered = try await Task.detached {
-            let db = try SQLiteConnection(url: database)
-            return try ProbeWriter.recover(documentID: id, from: db)
+            let db = try SQLiteConnection(url: database, readOnly: true)
+            let snapshot = try ProbeWriter.recover(documentID: id, from: db)
+            try db.close()
+            return snapshot
         }.value
         XCTAssertEqual(recovered.codeUnits, expected)
     }

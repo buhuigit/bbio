@@ -1,10 +1,11 @@
 import Foundation
 import CSQLite
 
-public struct SQLiteProbeError: Error, CustomStringConvertible, Sendable {
+public struct SQLiteProbeError: Error, LocalizedError, CustomStringConvertible, Sendable {
     public let code: Int32
     public let operation: String
     public var description: String { "SQLite \(operation) failed (code \(code))" }
+    public var errorDescription: String? { description }
 }
 
 /// Scoped probe connection. Construct, use and destroy on one queue/thread.
@@ -22,6 +23,7 @@ public final class SQLiteConnection {
             throw SQLiteProbeError(code: code, operation: "open")
         }
         do {
+            try execute("PRAGMA busy_timeout=1000;")
             if !readOnly {
                 try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
                 try execute("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA fullfsync=ON; PRAGMA busy_timeout=1000; PRAGMA wal_autocheckpoint=0;")
@@ -39,6 +41,15 @@ public final class SQLiteConnection {
     }
 
     private func checkThread() { precondition(pthread_equal(owner, pthread_self()) != 0) }
+
+    /// Finish WAL cleanup before publishing completion or removing an isolated workspace.
+    public func close() throws {
+        checkThread()
+        guard let handle else { return }
+        let code = sqlite3_close(handle)
+        guard code == SQLITE_OK else { throw SQLiteProbeError(code: code, operation: "close") }
+        self.handle = nil
+    }
 
     public static var runtimeVersion: String { String(cString: sqlite3_libversion()) }
 

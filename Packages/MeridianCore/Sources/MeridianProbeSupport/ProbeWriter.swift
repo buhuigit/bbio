@@ -21,6 +21,9 @@ public final class ProbeWriter: Sendable {
                 try Self.createSchema(db)
                 if delay > 0 { Thread.sleep(forTimeInterval: delay) }
                 try Self.append(edit, to: db)
+                // ACK consumers may immediately reopen or delete the temporary database.
+                // Do not race their work with this connection's final WAL cleanup.
+                try db.close()
                 Task { @MainActor in completion(.success(edit.revision)) }
             } catch let error as SQLiteProbeError {
                 Task { @MainActor in completion(.failure(error)) }
