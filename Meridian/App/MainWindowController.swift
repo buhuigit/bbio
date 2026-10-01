@@ -209,8 +209,10 @@ import MeridianCore
         var low = 0, high = lineStarts.count
         while low < high { let mid = low + (high-low)/2; if lineStarts[mid] <= position { low = mid+1 } else { high = mid } }
         let line = max(1,low)
-        let start = lineStarts[min(line-1,lineStarts.count-1)]
         let source = session.storage.nativeString as NSString
+        // The deferred statistics index can lag a paste or continuous input.
+        // Native lineRange bounds the column read to the current logical line.
+        let start = source.lineRange(for:NSRange(location:min(position,source.length),length:0)).location
         let count = min(max(0,position-start),max(0,source.length-start))
         let column = source.substring(with: NSRange(location: min(start,source.length),length: count)).count + 1
         let backlog = model.saves.scheduler.isBacklogged(at: ProcessInfo.processInfo.systemUptime) ? " · 保存积压，可重试/导出" : ""

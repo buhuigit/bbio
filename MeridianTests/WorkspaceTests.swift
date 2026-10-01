@@ -43,6 +43,12 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(session.storage.string,"    a\r\n    b")
         session.undo.undo(); XCTAssertEqual(session.storage.string,"a\r\nb")
         session.undo.redo(); XCTAssertEqual(session.storage.string,"    a\r\n    b")
+        func labels(_ view: NSView) -> [String] {
+            (view as? NSTextField).map { [$0.stringValue] } ?? view.subviews.flatMap(labels)
+        }
+        // The statistics task has not run yet; the caret is already on line 2.
+        // A lagging whole-document line index must not make the column wrong.
+        XCTAssertTrue(labels(try XCTUnwrap(controller.window?.contentView)).contains { $0.contains("列 6") })
         let revision = session.storage.revision
         session.storage.setAttributes([.foregroundColor:NSColor.systemBlue],range:NSRange(location:0,length:session.storage.length))
         let theme=NSMenuItem(); theme.representedObject="dark"; controller.selectTheme(theme)
