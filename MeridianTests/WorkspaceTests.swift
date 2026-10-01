@@ -1,0 +1,163 @@
+import AppKit
+import XCTest
+import MeridianCore
+@testable import Meridian
+
+final class WorkspaceTests: XCTestCase {
+    @MainActor private func runTrackingSlice() { RunLoop.main.run(mode:.eventTracking,before:Date().addingTimeInterval(0.01)) }
+    @MainActor func testCloseLastReopenAndRestartPreserveTextAndTabState() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S2-Tabs-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = WorkspaceController()
+        try await model.start(paths: WorkspacePaths(root: root))
+        let session = try XCTUnwrap(model.activeSession)
+        session.storage.replaceCharacters(in: NSRange(location: 0,length: 0),with: "中🙂\r\nx")
+        model.updateState(session,selection:NSRange(location:2,length:2),scroll:NSPoint(x:0,y:12),anchor:0)
+        session.tab.wrapEnabled = false
+        try await model.rename(session.id,title:"测试草稿")
+        try await model.close(session.id)
+        XCTAssertTrue(model.order.isEmpty); XCTAssertNil(model.activeSession)
+        try await model.reopen(session.id)
+        XCTAssertEqual(model.activeSession?.storage.string,"中🙂\r\nx")
+        try await model.prepareShutdown()
+        let reopened = WorkspaceController()
+        try await reopened.start(paths:WorkspacePaths(root:root))
+        XCTAssertEqual(reopened.activeSession?.title,"测试草稿")
+        XCTAssertEqual(reopened.activeSession?.storage.string,"中🙂\r\nx")
+        try await reopened.prepareShutdown()
+    }
+    @MainActor func testFormalEditorLimitsUndoIndentThemeAndLayout() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S2-Editor-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller = MainWindowController()
+        await controller.start(paths:WorkspacePaths(root:root))
+        controller.showWindow(nil)
+        let session = try XCTUnwrap(controller.model.activeSession), editor = controller.editor
+        XCTAssertNotNil(editor.textLayoutManager)
+        session.undo.groupsByEvent = false
+        session.undo.beginUndoGrouping()
+        editor.insertText("a\r\nb",replacementRange:NSRange(location:0,length:0))
+        session.undo.endUndoGrouping()
+        editor.setSelectedRange(NSRange(location:0,length:session.storage.length))
+        editor.indent(remove:false)
+        XCTAssertEqual(session.storage.string,"    a\r\n    b")
+        session.undo.undo(); XCTAssertEqual(session.storage.string,"a\r\nb")
+        session.undo.redo(); XCTAssertEqual(session.storage.string,"    a\r\n    b")
+        let revision = session.storage.revision
+        session.storage.setAttributes([.foregroundColor:NSColor.systemBlue],range:NSRange(location:0,length:session.storage.length))
+        let theme=NSMenuItem(); theme.representedObject="dark"; controller.selectTheme(theme)
+        controller.toggleWrap(nil)
+        controller.window?.setContentSize(NSSize(width:800,height:600))
+        controller.window?.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertEqual(session.storage.revision,revision)
+        XCTAssertGreaterThan(controller.scroll.frame.width,300)
+        XCTAssertGreaterThan(controller.scroll.frame.height,250)
+        let before = session.storage.string
+        session.storage.replaceCharacters(in:NSRange(location:0,length:0),with:String(repeating:"x",count:4097))
+        XCTAssertEqual(session.storage.string,before); XCTAssertEqual(session.storage.revision,revision)
+        controller.model.totalUnitLimit = session.storage.length
+        XCTAssertFalse(editor.shouldChangeText(in:NSRange(location:0,length:0),replacementString:"x"))
+        XCTAssertEqual(session.undo.levelsOfUndo,200)
+        // Render only this isolated application window for layout review.
+        if let view=controller.window?.contentView, let bitmap=view.bitmapImageRepForCachingDisplay(in:view.bounds) {
+            view.cacheDisplay(in:view.bounds,to:bitmap)
+            if let png=bitmap.representation(using:.png,properties:[:]) { try png.write(to:URL(fileURLWithPath:"/private/tmp/Meridian-S2-window.png")) }
+        }
+        try await controller.model.prepareShutdown(); controller.close()
+    }
+    @MainActor func testImportDuplicateFileAndSaveRevisionWhileTyping() async throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S2-FileUI-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let model=WorkspaceController(),url=root.appendingPathComponent("external.txt")
+        try Data("原文\r\n".utf8).write(to:url)
+        try await model.start(paths:WorkspacePaths(root:root.appendingPathComponent("workspace")))
+        let read=try await model.files.read(url)
+        try await model.imported(read,title:"external.txt")
+        let session=try XCTUnwrap(model.activeSession), count=model.order.count
+        try await model.imported(read,title:"duplicate")
+        XCTAssertEqual(model.order.count,count); XCTAssertEqual(model.active,session.id)
+        session.storage.replaceCharacters(in:NSRange(location:session.storage.length,length:0),with:"A")
+        let revision=session.storage.revision
+        let saving=Task { try await model.saveFile(session,to:url,encoding:.utf8,bom:false,saveAs:false) }
+        await Task.yield()
+        session.storage.replaceCharacters(in:NSRange(location:session.storage.length,length:0),with:"B")
+        try await saving.value
+        XCTAssertEqual(session.binding?.writtenRevision,revision)
+        XCTAssertGreaterThan(session.storage.revision,revision)
+        XCTAssertEqual(try String(contentsOf:url,encoding:.utf8),"原文\r\nA")
+        try await model.prepareShutdown()
+    }
+    @MainActor func testWindowShowsNavigationAndAcceptsInputAfterLayout() async throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S2-Layout-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller=MainWindowController()
+        await controller.start(paths:WorkspacePaths(root:root)); controller.showWindow(nil)
+        try await Task.sleep(for:.milliseconds(500))
+        let content=try XCTUnwrap(controller.window?.contentView)
+        content.layoutSubtreeIfNeeded(); controller.window?.displayIfNeeded()
+        XCTAssertGreaterThan(controller.editor.frame.height,100)
+        controller.editor.insertText("visible text",replacementRange:NSRange(location:0,length:0))
+        XCTAssertEqual(controller.model.activeSession?.storage.string,"visible text")
+        try await Task.sleep(for:.milliseconds(500)); controller.window?.displayIfNeeded()
+        if let bitmap=content.bitmapImageRepForCachingDisplay(in:content.bounds) {
+            content.cacheDisplay(in:content.bounds,to:bitmap)
+            let scale=CGFloat(bitmap.pixelsWide)/content.bounds.width
+            func contrast(_ region: NSRect) -> CGFloat {
+                var minimum: CGFloat = 1, maximum: CGFloat = 0
+                for y in stride(from:Int(region.minY*scale),to:Int(region.maxY*scale),by:2) {
+                    for x in stride(from:Int(region.minX*scale),to:Int(region.maxX*scale),by:2) {
+                        if let color=bitmap.colorAt(x:x,y:y)?.usingColorSpace(.deviceRGB) {
+                            let value=(color.redComponent+color.greenComponent+color.blueComponent)/3
+                            minimum=min(minimum,value); maximum=max(maximum,value)
+                        }
+                    }
+                }
+                return maximum-minimum
+            }
+            // These regions contain navigation labels and typed glyphs. A ruler
+            // covering its neighbors made all three regions a single flat color.
+            XCTAssertGreaterThan(contrast(NSRect(x:0,y:0,width:100,height:32)),0.35)
+            XCTAssertGreaterThan(contrast(NSRect(x:10,y:55,width:190,height:105)),0.35)
+            XCTAssertGreaterThan(contrast(NSRect(x:300,y:55,width:140,height:45)),0.35)
+            if let png=bitmap.representation(using:.png,properties:[:]) { try png.write(to:URL(fileURLWithPath:"/private/tmp/Meridian-S2-full-window.png")) }
+        }
+        controller.window?.performClose(nil)
+        XCTAssertFalse(controller.window?.isVisible ?? true)
+        XCTAssertEqual(controller.model.activeSession?.storage.string,"visible text")
+        controller.showWindow(nil)
+        XCTAssertTrue(controller.window?.isVisible ?? false)
+        XCTAssertEqual(controller.editor.string,"visible text")
+        try await controller.model.prepareShutdown(); controller.close()
+    }
+    @MainActor func testEmptyTabCloseFailureRetainsSessionAndOpenTab() async throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S2-CloseFailure-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let model=WorkspaceController()
+        try await model.start(paths:WorkspacePaths(root:root))
+        let session=try XCTUnwrap(model.activeSession)
+        try await model.worker.shutdown(requiredRevisions:[:]) // Isolated unavailable writer.
+        do { try await model.close(session.id); XCTFail("closed without persisting the close") }
+        catch { XCTAssertTrue(model.order.contains(session.id)); XCTAssertNotNil(model.sessions[session.id]); XCTAssertEqual(model.active,session.id) }
+        XCTAssertFalse(model.saves.scheduler.readyToClose(session.id))
+    }
+    @MainActor func testPendingDurabilityAcknowledgementRunsInTrackingMode() async throws {
+        let id=UUID()
+        let saves=SaveCoordinator(clock: { ProcessInfo.processInfo.systemUptime }, writer: { batch in
+            try await Task.sleep(for:.milliseconds(30))
+            return CommitACK([id:1])
+        })
+        try saves.register(id,persistedRevision:0)
+        try saves.enqueue(EditOperation(documentID:id,revision:1,range:NSRange(location:0,length:0),replacement:[97]))
+        var done=false
+        Task { try await saves.ensureDurable([id:1]); done=true }
+        let deadline=Date().addingTimeInterval(3)
+        // Yield to the main executor, then exercise the event tracking mode.
+        await Task.yield()
+        while !done && Date() < deadline {
+            runTrackingSlice()
+            await Task.yield()
+        }
+        XCTAssertTrue(done); XCTAssertTrue(saves.scheduler.allSaved())
+    }
+}

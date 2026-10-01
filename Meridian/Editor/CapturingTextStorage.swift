@@ -5,6 +5,7 @@ import MeridianCore
 final class CapturingTextStorage: MeridianTextStorageBase {
     let documentID: UUID
     private(set) var revision: Int64 = 0
+    var canApply: ((NSRange, String) -> Bool)?
     var onEdit: ((EditOperation) -> Void)?
     private var isRestoring = false
 
@@ -23,6 +24,8 @@ final class CapturingTextStorage: MeridianTextStorageBase {
 
     override func replaceCharacters(in range: NSRange, with str: String) {
         precondition(Thread.isMainThread)
+        guard range.location >= 0, range.length >= 0, range.location <= length, range.length <= length - range.location else { return }
+        if !isRestoring, canApply?(range, str) == false { return }
         let inserted = Array(str.utf16)
         let before = (nativeString as NSString).substring(with: range)
         let changed = Array(before.utf16) != inserted

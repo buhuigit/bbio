@@ -14,6 +14,15 @@ case "${1:-core}" in
       -resultBundlePath ".build/native-$(date +%Y%m%d-%H%M%S).xcresult" \
       -only-testing:MeridianTests/CapturingTextStorageTests CODE_SIGNING_ALLOWED=NO test
     ;;
+  native-s2)
+    xcodebuild -project Meridian.xcodeproj -scheme Meridian -configuration Debug \
+      -derivedDataPath .build/xcode-tests -destination 'platform=macOS' \
+      -onlyUsePackageVersionsFromResolvedFile \
+      -resultBundlePath ".build/s2-native-$(date +%Y%m%d-%H%M%S).xcresult" \
+      -only-testing:MeridianTests \
+      -skip-testing:MeridianTests/NativeProbeTests/testVisibleLayoutAndEditingWorkloadsRecordTwentyReleaseSamples \
+      CODE_SIGNING_ALLOWED=NO test
+    ;;
   native-s0|native-s0-check)
     task_extra=()
     if [[ "${1}" == native-s0-check ]]; then
@@ -32,7 +41,7 @@ case "${1:-core}" in
     xcodebuild -project Meridian.xcodeproj -scheme Meridian -configuration Debug \
       -derivedDataPath .build/xcode-tests -destination 'platform=macOS' \
       -onlyUsePackageVersionsFromResolvedFile \
-      -only-testing:MeridianUITests CODE_SIGNING_ALLOWED=NO test
+      -only-testing:MeridianUITests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test
     ;;
-  *) echo 'Usage: scripts/test.sh [core|native|native-s0|native-s0-check|ui]' >&2; exit 2 ;;
+  *) echo 'Usage: scripts/test.sh [core|native|native-s2|native-s0|native-s0-check|ui]' >&2; exit 2 ;;
 esac

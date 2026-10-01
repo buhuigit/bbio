@@ -7,6 +7,8 @@ public struct DocumentMetadata: Sendable, Equatable {
     public let title: String
     public let durableRevision: Int64
     public let closed: Bool
+    public let closedAt: Double?
+    public let utf16Length: Int
 }
 public struct RestoredDocument: Sendable {
     public let snapshot: TextSnapshot?
@@ -138,9 +140,11 @@ public final class WorkspaceStore: @unchecked Sendable {
     }
     static func hash(_ data: Data) -> Data { Data(SHA256.hash(data: data)) }
     private static func metadata(_ db: StoreDatabase) throws -> [DocumentMetadata] {
-        try db.query("SELECT id,title,durable_revision,closed_at FROM documents WHERE deleted_at IS NULL ORDER BY created_at,id").map { row in
+        try db.query("SELECT id,title,durable_revision,closed_at,length(snapshot_utf16)/2 + COALESCE((SELECT SUM(length(inserted_utf16)/2-removed_length_utf16) FROM edits WHERE doc_id=documents.id),0) FROM documents WHERE deleted_at IS NULL ORDER BY created_at,id").map { row in
             guard let id = row[0].text.flatMap(UUID.init(uuidString:)), let title = row[1].text, let revision = row[2].integer else { throw StoreFailure(.invalidData, operation: "metadata") }
-            return DocumentMetadata(id: id, title: title, durableRevision: revision, closed: row[3] != .null)
+            let closedAt: Double?
+            if case .real(let time) = row[3] { closedAt = time } else { closedAt = row[3].integer.map(Double.init) }
+            return DocumentMetadata(id: id, title: title, durableRevision: revision, closed: row[3] != .null, closedAt: closedAt, utf16Length: Int(row[4].integer ?? 0))
         }
     }
     public func documents() throws -> [DocumentMetadata] { try withDatabase(readOnly: true, Self.metadata) }

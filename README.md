@@ -1,18 +1,20 @@
 # Meridian / bbio
 
-面向 macOS 的多标签文本编辑器，优先保证本机草稿可靠保存与全标签检索。当前完成 **S0 架构验证与 S1 文档/存储核心**，阶段构建由 GitHub Actions 核对。
+面向 macOS 的多标签文本编辑器，优先保证本机草稿可靠保存与全标签检索。当前完成 S0 架构验证、S1 文档/存储核心，并接入 **S2 纯文本 Alpha**。阶段构建由 GitHub Actions 核对。
 
 ## 当前可用范围
 
-最小原生小样具有两个独立文稿、TextKit 2 编辑视图、编辑日志捕获、独立撤销、字面查找和可关闭的 Markdown 预览。正文只写入隔离实验库；应用重启恢复、退出冲刷及正式保存尚未实现，**不要输入重要文稿**。首版试验范围为单段最多 4,096 个 UTF-16 码元、正文最多 20 MiB；超限粘贴或删除换行等操作会拒绝并保留原正文。
+正式 AppKit 窗口支持多标签草稿、独立撤销、行号与折行、浅/深/系统主题、关闭重开、重启恢复、文件打开/另存/显式写回与外部冲突保护。自动保存更新本机工作库，只有 ⌘S 才写回原文件；界面分开显示这两种状态。全标签搜索与正式格式能力仍属 S3–S4。
 
-核心 Package 已实现可独立测试的正式数据库、版本迁移与工作区锁、UTF-16 坐标、批量保存与重试、恢复校验、日志压缩、checkpoint 和独立备份。原生小样尚未接入这套 S1 核心，接入和日常使用流程属于 S2。另保留 S0 的性能与搜索探针；全标签搜索服务仍属 S3。
+首版每段最多 4,096 UTF-16 码元，单文稿最多 20 MiB UTF-16，打开文稿总量最多 100 MiB。超限操作拒绝并保留原文。撤销最多 200 组，关闭标签后不保留历史。编码支持严格 UTF-8、UTF-16LE/BE 和明确选择 ISO-8859-1，保留 BOM 和实际换行。
+
+工作库位于 `~/Library/Application Support/Meridian`，使用系统 SQLite、WAL/FULL、连续编辑日志、恢复校验与独立备份。测试和人工验收使用独立目录，不触碰标准草稿库。S2 人工系统退出矩阵、最低系统和双架构实机运行仍待验收，见 [S2 接入记录](docs/research/s2-alpha-results.md)。
 
 ## 构建和测试
 
 优先使用 [GitHub Actions](https://github.com/buhuigit/bbio/actions) 构建。源码变化推送到 main 后，运行核心及原生适配层测试，并上传 Universal `.app` 压缩包、校验值和测试报告；纯文档变化不触发构建，也可手动运行。
 
-构建产物是未签名、未公证的开发小样，尚未验证 macOS 14 和双架构实际运行。
+构建产物是未签名、未公证的开发 Alpha，尚未验证 macOS 14 和双架构实际运行。
 
 本机只在需要时执行：
 
@@ -20,13 +22,14 @@
 bash scripts/test.sh core    # 文档、Unicode、调度、存储、备份核心测试
 bash scripts/reliability.sh 100 # S1 隔离强杀/恢复/压缩/备份，默认 seed=20260930
 bash scripts/test.sh native  # 轻量 AppKit 字符捕获与独立撤销测试
+bash scripts/test.sh native-s2 # S0 正确性与 S2 窗口/会话/文件回归，不包含性能全量
 bash scripts/test.sh native-s0 # 完整原生机制与 20 次性能样本，只在测试机按需运行
 bash scripts/probes.sh 20     # 隔离 SQLite 强杀/事务、搜索性能与 Unicode 探针
-bash scripts/test.sh ui      # GUI 启动冒烟，按需运行，不默认放入 GitHub
+bash scripts/test.sh ui      # GUI 输入/退出/恢复验收，按需运行，不默认放入 GitHub
 bash scripts/build.sh       # 本机备用构建入口，默认优先 GitHub
 ```
 
-需要支持 Swift 6 的完整 Xcode；项目明确使用 Swift 6 语言模式及严格并发检查。构建和测试产物写入项目 `.build/`，不使用个人绝对路径。S0 小样完全不读取或写入用户草稿库。
+需要支持 Swift 6 的完整 Xcode；项目明确使用 Swift 6 语言模式及严格并发检查。构建和测试产物写入项目 `.build/`，不使用个人绝对路径。原生和核心测试注入隔离库；普通启动使用正式工作库。人工测试可通过 MERIDIAN_WORKSPACE 指定独立位置。
 
 ## 资料入口
 
@@ -34,6 +37,7 @@ bash scripts/build.sh       # 本机备用构建入口，默认优先 GitHub
 - [实施清单](docs/IMPLEMENTATION_TODO.md)
 - [开发接手说明](docs/DEVELOPMENT_BRIEF.md)
 - [研究记录](docs/research/README.md)
+- [S2 纯文本 Alpha 接入](docs/research/s2-alpha-results.md)
 - [S1 核心与故障验收](docs/research/s1-core-results.md)
 - [S0 架构验证结论](docs/research/architecture-validation.md)
 - [原生编辑与性能记录](docs/research/native-editor-results.md)

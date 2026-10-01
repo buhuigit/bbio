@@ -13,3 +13,4 @@ ENABLE_HARDENED_RUNTIME = YES
 CODE_SIGNING_ALLOWED = NO
 
 SWIFT_OBJC_BRIDGING_HEADER = Meridian/Editor/Meridian-Bridging-Header.h
+INFOPLIST_FILE = Meridian/Configuration/Info.plist

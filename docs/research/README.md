@@ -2,7 +2,7 @@
 
 日期：2026-09-29。这里区分已读文档、已运行机制实验和未验证的应用行为。
 
-2026-09-30 S1核心与故障测试见 [S1验收](s1-core-results.md)。S0最新结论见 [架构验证](architecture-validation.md) 与 [原生编辑报告](native-editor-results.md)，初始工程证据见 [S0 记录](s0-bootstrap-results.md)；以下保留首次调研时的环境和实验数据。
+2026-10-01 S2窗口、文件和退出接入见 [S2记录](s2-alpha-results.md)。2026-09-30 S1核心与故障测试见 [S1验收](s1-core-results.md)。S0最新结论见 [架构验证](architecture-validation.md) 与 [原生编辑报告](native-editor-results.md)，初始工程证据见 [S0 记录](s0-bootstrap-results.md)；以下保留首次调研时的环境和实验数据。
 
 ## 1. 本地检查
 

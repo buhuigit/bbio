@@ -141,7 +141,7 @@ public final class StoreWorker: Sendable {
             }
         }
     }
-    private func use<T: Sendable>(_ operation: @escaping @Sendable (WorkspaceStore) throws -> T) async throws -> T {
+    func use<T: Sendable>(_ operation: @escaping @Sendable (WorkspaceStore) throws -> T) async throws -> T {
         try await submit { state in
             guard let store = state.store else { throw StoreFailure(.invalidData, operation: "worker not open") }
             return try operation(store)
@@ -183,6 +183,18 @@ public final class StoreWorker: Sendable {
             return try store.checkpoint(truncateWhenIdle: truncateWhenIdle)
         }
     }
+    /// Next actionable maintenance deadline, rather than a periodic polling loop.
+    public func maintenanceDelay(at time: Double = Date().timeIntervalSince1970) async throws -> Double? {
+        try await submit { state in
+            guard let store = state.store else { return nil }
+            var delays: [Double] = []
+            if state.changedSinceBackup { delays.append(max(2.1,state.lastBackupTime + 1800 - time)) }
+            for candidate in try store.maintenanceCandidates() where candidate.logCount >= 1000 || candidate.logBytes >= 2 * 1024 * 1024 {
+                delays.append(max(2.1,min(candidate.lastEditTime + 2,candidate.firstEditTime + 30) - time))
+            }
+            return delays.min()
+        }
+    }
     public func backup() async throws -> URL { try await use { try $0.backup() } }
 }
 
@@ -195,6 +207,8 @@ public final class StoreWorker: Sendable {
     private var timer: DispatchWorkItem?
     private var warningTimer: DispatchWorkItem?
     private var generation: UInt64 = 0
+    private struct Waiter { let targets: [UUID: Int64]; let continuation: CheckedContinuation<Void, any Error> }
+    private var waiters: [UUID: Waiter] = [:]
     public var onStateChange: (() -> Void)?
     public init(worker: StoreWorker) {
         writer = { try await worker.commit($0) }
@@ -210,7 +224,24 @@ public final class StoreWorker: Sendable {
     public func flush() { pump(force: true) }
     public func requestClose(_ id: UUID) { scheduler.requestClose(id); flush() }
     public func cancelClose(_ id: UUID) { scheduler.cancelClose(id); changed() }
-    private func changed() { onStateChange?(); arm() }
+    public func ensureDurable(_ targets: [UUID: Int64]) async throws {
+        if targets.allSatisfy({ (scheduler.status($0.key)?.persistedRevision ?? -1) >= $0.value }) { return }
+        let token = UUID()
+        try await withCheckedThrowingContinuation { continuation in
+            waiters[token] = Waiter(targets: targets, continuation: continuation)
+            flush()
+        }
+    }
+    private func changed() {
+        for (token, waiter) in waiters {
+            if waiter.targets.allSatisfy({ (scheduler.status($0.key)?.persistedRevision ?? -1) >= $0.value }) {
+                waiters.removeValue(forKey: token); waiter.continuation.resume()
+            } else if let failure = scheduler.failure {
+                waiters.removeValue(forKey: token); waiter.continuation.resume(throwing: failure)
+            }
+        }
+        onStateChange?(); arm()
+    }
     private func arm() {
         timer?.cancel(); timer = nil; generation &+= 1
         warningTimer?.cancel(); warningTimer = nil

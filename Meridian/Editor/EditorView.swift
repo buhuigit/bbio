@@ -4,13 +4,20 @@ import AppKit
 final class EditorView: NSTextView {
     var documentUndo: UndoManager?
     var enforcesProbeLimits = true
+    var acceptsEdit: ((NSRange, String) -> Bool)?
+    var preferredNewline = "\n"
+    var onDropFiles: (([URL]) -> Void)?
     var onRejectedEdit: ((String) -> Void)?
     static let maximumDocumentUnits = 10_485_760 // 20 MiB UTF-16
     static let maximumParagraphUnits = 4096 // S0 mixed Unicode p95 <50ms; >1024 enters the reduced profile.
     override var undoManager: UndoManager? { documentUndo }
 
     override func shouldChangeText(in affectedCharRange: NSRange, replacementString: String?) -> Bool {
-        guard super.shouldChangeText(in: affectedCharRange, replacementString: replacementString) else { return false }
+        guard permitsReplacement(in:affectedCharRange,replacement:replacementString) else { return false }
+        return super.shouldChangeText(in:affectedCharRange,replacementString:replacementString)
+    }
+    private func permitsReplacement(in affectedCharRange: NSRange, replacement replacementString: String?) -> Bool {
+        if let replacementString, acceptsEdit?(affectedCharRange, replacementString) == false { return false }
         guard enforcesProbeLimits, let replacementString,
               let storage = textStorage as? CapturingTextStorage else { return true }
         let failure = storage.replacementViolation(in: affectedCharRange, with: replacementString,
@@ -22,4 +29,46 @@ final class EditorView: NSTextView {
         onRejectedEdit?(reason)
         return false
     }
+    override func paste(_ sender: Any?) { pasteAsPlainText(sender) }
+    override func insertNewline(_ sender: Any?) { insertText(preferredNewline, replacementRange: selectedRange()) }
+    override func insertTab(_ sender: Any?) {
+        let range = selectedRange()
+        if range.length == 0 { insertText("    ", replacementRange: range) } else { indent(remove: false) }
+    }
+    override func insertBacktab(_ sender: Any?) { indent(remove: true) }
+    func indent(remove: Bool) {
+        guard !hasMarkedText(), let text = textStorage?.string as NSString? else { return }
+        let chosen = selectedRange(), range = text.lineRange(for: chosen)
+        let fragment = text.substring(with: range) as NSString
+        var edits: [(NSRange, String)] = [], position = 0
+        while position < fragment.length {
+            let line = fragment.lineRange(for: NSRange(location: position, length: 0))
+            var length = 0
+            if remove {
+                if fragment.character(at: position) == 9 { length = 1 }
+                else { while length < 4 && position + length < fragment.length && fragment.character(at: position + length) == 32 { length += 1 } }
+            }
+            edits.append((NSRange(location: position, length: length), remove ? "" : "    "))
+            position = NSMaxRange(line)
+        }
+        // One atomic replacement and undo group; a later rejected line cannot
+        // leave a partially applied indentation operation.
+        let planned = NSMutableString(string: fragment as String)
+        for (r,s) in edits.reversed() { planned.replaceCharacters(in: r, with: s) }
+        guard permitsReplacement(in: range, replacement: planned as String) else { return }
+        documentUndo?.beginUndoGrouping()
+        insertText(planned as String, replacementRange: range)
+        documentUndo?.endUndoGrouping()
+    }
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        if sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) { return .copy }
+        return super.draggingEntered(sender)
+    }
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        if let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty, let onDropFiles {
+            onDropFiles(urls); return true
+        }
+        return super.performDragOperation(sender)
+    }
+
 }

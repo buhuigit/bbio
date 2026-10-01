@@ -8,7 +8,11 @@ final class DocumentSession {
     let content = NSTextContentStorage()
     let storage: CapturingTextStorage
     let undo = UndoManager()
-    let title: String
+    var title: String
+    var binding: FileBinding?
+    var tab: TabState
+    var preferredNewline = "\n"
+    var onCapture: ((EditOperation) -> Void)?
     var selection = NSRange(location: 0, length: 0)
     var scrollOrigin = NSPoint.zero
     private(set) var persistedRevision: Int64 = 0
@@ -22,6 +26,7 @@ final class DocumentSession {
         let id = UUID()
         self.id = id
         self.title = title
+        tab = TabState(documentID: id)
         self.storage = CapturingTextStorage(documentID: id)
         content.textStorage = storage
         self.writer = writer ?? workspace.map { ProbeWriter(database: $0.database, delay: simulatedDelay) }
@@ -31,7 +36,21 @@ final class DocumentSession {
         }
     }
 
+    init(title: String, snapshot: TextSnapshot, tab: TabState, binding: FileBinding?) {
+        id = snapshot.documentID; self.title = title; self.tab = tab; self.binding = binding
+        storage = CapturingTextStorage(documentID: snapshot.documentID)
+        content.textStorage = storage; writer = nil
+        storage.restore(snapshot.text, revision: snapshot.revision)
+        persistedRevision = snapshot.revision
+        preferredNewline = TextFileCodec.preferredNewline(snapshot.codeUnits)
+        selection = NSRange(location: min(tab.selectionStart, storage.length), length: min(tab.selectionLength, max(0, storage.length - min(tab.selectionStart,storage.length))))
+        scrollOrigin = NSPoint(x: 0, y: tab.scrollOffset)
+        undo.levelsOfUndo = 200
+        storage.onEdit = { [weak self] operation in MainActor.assumeIsolated { self?.capture(operation) } }
+    }
+
     private func capture(_ operation: EditOperation) {
+        onCapture?(operation)
         guard let writer else { return }
         onStatusChanged?()
         writer.append(operation) { [weak self] result in

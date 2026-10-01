@@ -5,6 +5,8 @@
 	};
 	objectVersion = 56;
 	objects = {
+		FF86209F4C91B6AEF44CAE26 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeridianTests/WorkspaceTests.swift"; sourceTree = SOURCE_ROOT; };
+		9C5DE4CB8D409D2FBD3637EE = { isa = PBXBuildFile; fileRef = FF86209F4C91B6AEF44CAE26; };
 		FBAC4E0950DD0AD7848835F9 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -91,6 +93,9 @@
 			isa = PBXGroup;
 			sourceTree = "<group>";
 			children = (
+				F800F9DFF961D71734D02D4B,
+				C2B997347E3E8E619A8F4DBE,
+				AB9B8B54F4DEFDED4540625A,
 				ECD57B12CCF13F4118FB5BA5,
 				018DD03BA492D082534545D2,
 				97411B08AF5747576F28C277,
@@ -101,6 +106,7 @@
 				7A91E3DC1A5622A8B9F50031,
 				9BDBBBD402EF629C3739D612,
 				B92A7716B9724AAAB4A0BB80,
+				FF86209F4C91B6AEF44CAE26,
 				75C1AEF6DA12E00657BC0054,
 				8F7A5AEB276861EFD77C0C3E,
 				FE0A091FDBFB3E9C31B7A1BD,
@@ -147,6 +153,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4F84CFC790A8D1A2827A3B45,
+				4BFC8B421C5BA4EEB4A16907,
+				1116B639C4F317FED2F99F46,
 				CEFDC4E89500B7414135A9BB,
 				86516D1A17ACF8C7A1D76679,
 				7ADBB4FCDC4204BE5CA78983,
@@ -259,6 +268,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D71D0DC5F5FE53C8F214CA4F,
+				9C5DE4CB8D409D2FBD3637EE,
 				3FE6032024336178D7540E79,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -576,6 +586,12 @@
 			isa = PBXBuildFile;
 			fileRef = 018DD03BA492D082534545D2;
 		};
+		F800F9DFF961D71734D02D4B = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Meridian/App/MainWindowController.swift"; sourceTree = SOURCE_ROOT; };
+		4F84CFC790A8D1A2827A3B45 = { isa = PBXBuildFile; fileRef = F800F9DFF961D71734D02D4B; };
+		C2B997347E3E8E619A8F4DBE = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Meridian/Workspace/WorkspaceController.swift"; sourceTree = SOURCE_ROOT; };
+		4BFC8B421C5BA4EEB4A16907 = { isa = PBXBuildFile; fileRef = C2B997347E3E8E619A8F4DBE; };
+		AB9B8B54F4DEFDED4540625A = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Meridian/Editor/LineNumberRuler.swift"; sourceTree = SOURCE_ROOT; };
+		1116B639C4F317FED2F99F46 = { isa = PBXBuildFile; fileRef = AB9B8B54F4DEFDED4540625A; };
 	};
 	rootObject = 98F54143AB4E86B28C3AFEE0;
 }
