@@ -1,10 +1,10 @@
 # Meridian / bbio
 
-面向 macOS 的多标签文本编辑器，优先保证本机草稿可靠保存与全标签检索。当前完成 S0 架构验证、S1 文档/存储核心，并接入 **S2 纯文本 Alpha**。阶段构建由 GitHub Actions 核对。
+面向 macOS 的多标签文本编辑器，优先保证本机草稿可靠保存与全标签检索。当前完成 S0 架构验证、S1 文档/存储核心，并完成 **S3 当前文稿与全标签检索**。阶段构建由 GitHub Actions 核对。
 
 ## 当前可用范围
 
-正式 AppKit 窗口支持多标签草稿、独立撤销、行号与折行、浅/深/系统主题、关闭重开、重启恢复、文件打开/另存/显式写回与外部冲突保护。自动保存更新本机工作库，只有 ⌘S 才写回原文件；界面分开显示这两种状态。全标签搜索与正式格式能力仍属 S3–S4。
+正式 AppKit 窗口支持多标签草稿、独立撤销、行号与折行、浅/深/系统主题、关闭重开、重启恢复、文件打开/另存/显式写回与外部冲突保护。自动保存更新本机工作库，只有 ⌘S 才写回原文件；界面分开显示这两种状态。⌘F 查找当前文稿，⌘⇧F 搜索全部打开标签（含未落盘和冷标签），支持大小写开关、定位与当前文稿替换/全部替换。正式格式能力留待 S4。
 
 首版每段最多 4,096 UTF-16 码元，单文稿最多 20 MiB UTF-16，打开文稿总量最多 100 MiB。超限操作拒绝并保留原文。撤销最多 200 组，关闭标签后不保留历史。编码支持严格 UTF-8、UTF-16LE/BE 和明确选择 ISO-8859-1，保留 BOM 和实际换行。
 
@@ -22,7 +22,7 @@
 bash scripts/test.sh core    # 文档、Unicode、调度、存储、备份核心测试
 bash scripts/reliability.sh 100 # S1 隔离强杀/恢复/压缩/备份，默认 seed=20260930
 bash scripts/test.sh native  # 轻量 AppKit 字符捕获与独立撤销测试
-bash scripts/test.sh native-s2 # S0 正确性与 S2 窗口/会话/文件回归，不包含性能全量
+bash scripts/test.sh native-s3 # S0 正确性与 S2/S3 窗口/会话/文件/搜索回归，不包含性能全量
 bash scripts/test.sh native-s0 # 完整原生机制与 20 次性能样本，只在测试机按需运行
 bash scripts/probes.sh 20     # 隔离 SQLite 强杀/事务、搜索性能与 Unicode 探针
 bash scripts/test.sh ui      # GUI 输入/退出/恢复验收，按需运行，不默认放入 GitHub
@@ -37,6 +37,7 @@ bash scripts/build.sh       # 本机备用构建入口，默认优先 GitHub
 - [实施清单](docs/IMPLEMENTATION_TODO.md)
 - [开发接手说明](docs/DEVELOPMENT_BRIEF.md)
 - [研究记录](docs/research/README.md)
+- [S3 检索与替换记录](docs/research/s3-search-results.md)
 - [S2 纯文本 Alpha 接入](docs/research/s2-alpha-results.md)
 - [S1 核心与故障验收](docs/research/s1-core-results.md)
 - [S0 架构验证结论](docs/research/architecture-validation.md)

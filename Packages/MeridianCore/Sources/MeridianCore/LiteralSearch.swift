@@ -6,7 +6,7 @@ public struct SearchHit: Equatable, Sendable {
     public let range: NSRange
 }
 
-/// S0 synchronous mechanism probe. Scheduling, generations and cold recovery follow in S3.
+/// Literal UTF-16 range matcher shared by workspace search and mechanism benchmarks.
 public enum LiteralSearch {
     public static func find(_ query: String, in snapshot: TextSnapshot,
                             caseSensitive: Bool = false, limit: Int = 2000,

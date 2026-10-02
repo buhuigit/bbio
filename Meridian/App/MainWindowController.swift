@@ -8,6 +8,7 @@ import MeridianCore
     private let emptyContent = NSTextContentStorage()
     let editor: EditorView
     let scroll = NSScrollView()
+    lazy var searchPanel = SearchPanel(model:model,editor:editor)
     private var ruler: LineNumberRuler!
     private let tabStrip = NavigationStackView()
     private let tabScroller = NSScrollView()
@@ -44,6 +45,16 @@ import MeridianCore
         configureEditor(); configureContent()
         let toolbar = NSToolbar(identifier: "workspace-toolbar"); toolbar.delegate = self; toolbar.displayMode = .iconAndLabel; window.toolbar = toolbar
         model.onChange = { [weak self] in self?.refresh() }
+        model.onSearchChange = { [weak self] in self?.searchPanel.refreshScope() }
+        searchPanel.onVisibility = { [weak self] in self?.refresh() }
+        searchPanel.onNavigate = { [weak self] result in
+            guard let self, !self.editor.hasMarkedText(), self.model.order.contains(result.hit.documentID), result.generation == self.searchPanel.search.generation else { return }
+            self.captureViewState(); self.editor.breakUndoCoalescing()
+            self.perform {
+                try await self.model.select(result.hit.documentID)
+                self.searchPanel.selectValidated(result)
+            }
+        }
         model.onError = { [weak self] value in self?.message = value; self?.refreshStatus() }
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled(_:)), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
         scroll.contentView.postsBoundsChangedNotifications = true
@@ -105,18 +116,18 @@ import MeridianCore
         inspector.addArrangedSubview(undoNote)
         inspector.addArrangedSubview(NSButton(title: "清除当前撤销历史",target: self,action: #selector(clearUndo(_:))))
         inspector.addArrangedSubview(NSButton(title: "显示磁盘副本",target: self,action: #selector(viewDiskCopy(_:))))
-        body.orientation = .horizontal; body.spacing = 1; body.addArrangedSubview(sidebar); body.addArrangedSubview(scroll); body.addArrangedSubview(inspector)
+        body.orientation = .horizontal; body.spacing = 1; body.addArrangedSubview(sidebar); body.addArrangedSubview(searchPanel.resultsView); body.addArrangedSubview(scroll); body.addArrangedSubview(inspector)
         placeholder.alignment = .center; placeholder.textColor = .secondaryLabelColor
         retryButton.target = self; retryButton.action = #selector(retry(_:)); exportButton.target = self; exportButton.action = #selector(exportCopy(_:))
         status.font = .systemFont(ofSize: 11); status.lineBreakMode = .byTruncatingMiddle
         let footer = NSStackView(views: [status,retryButton,exportButton]); footer.spacing = 12
-        let root = NSStackView(views: [tabScroller,placeholder,body,footer]); root.orientation = .vertical; root.alignment = .leading; root.spacing = 0
+        let root = NSStackView(views: [tabScroller,searchPanel.bar,placeholder,body,footer]); root.orientation = .vertical; root.alignment = .leading; root.spacing = 0
         root.edgeInsets = NSEdgeInsets(top: 0,left: 0,bottom: 8,right: 0); root.translatesAutoresizingMaskIntoConstraints = false
         root.wantsLayer = true
         window?.contentView?.addSubview(root)
         if let content = window?.contentView { NSLayoutConstraint.activate([
             root.leadingAnchor.constraint(equalTo: content.leadingAnchor),root.trailingAnchor.constraint(equalTo: content.trailingAnchor),root.topAnchor.constraint(equalTo: content.topAnchor),root.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            tabScroller.widthAnchor.constraint(equalTo: root.widthAnchor),body.widthAnchor.constraint(equalTo: root.widthAnchor),footer.widthAnchor.constraint(equalTo: root.widthAnchor,constant: -24),
+            searchPanel.bar.widthAnchor.constraint(equalTo: root.widthAnchor),tabScroller.widthAnchor.constraint(equalTo: root.widthAnchor),body.widthAnchor.constraint(equalTo: root.widthAnchor),footer.widthAnchor.constraint(equalTo: root.widthAnchor,constant: -24),
             placeholder.widthAnchor.constraint(equalTo: root.widthAnchor),body.heightAnchor.constraint(greaterThanOrEqualToConstant: 250)]) }
         scroll.setContentHuggingPriority(.defaultLow,for: .horizontal)
     }
@@ -169,8 +180,9 @@ import MeridianCore
         }
         editor.isEditable = session != nil && !model.editingPaused && !model.recoveryOnly
         placeholder.isHidden = session != nil; scroll.isHidden = session == nil
-        sidebar.isHidden = !model.presentation.sidebar || (window?.frame.width ?? 1240) < 820
+        sidebar.isHidden = (!searchPanel.bar.isHidden && searchPanel.allTabs) || !model.presentation.sidebar || (window?.frame.width ?? 1240) < 820
         inspector.isHidden = !model.presentation.inspector || (window?.frame.width ?? 1240) < 1000
+        searchPanel.refreshScope()
         sizeNavigationDocuments()
         wrapButton.state = session?.tab.wrapEnabled == false ? .off : .on
         window?.title = session.map { "\($0.title) — Meridian" } ?? "Meridian"
@@ -243,6 +255,10 @@ import MeridianCore
     @objc func waking(_ notification: Notification) { model.saves.flush(); checkDiskChanges() }
     func pauseForTermination() { endComposition(); captureViewState(); model.editingPaused = true; refresh() }
     func resumeAfterTerminationCancellation() { model.resumeAfterCancelledQuit(); refresh() }
+    @objc func findCurrent(_ sender: Any?) { searchPanel.show(allTabs:false) }
+    @objc func findAllTabs(_ sender: Any?) { searchPanel.show(allTabs:true) }
+    @objc func findNext(_ sender: Any?) { searchPanel.next() }
+    @objc func findPrevious(_ sender: Any?) { searchPanel.previous() }
     @objc func newDocument(_ sender: Any?) { endComposition(); captureViewState(); perform { try await self.model.newDocument() } }
     @objc func openDocument(_ sender: Any?) { let panel = NSOpenPanel(); panel.allowsMultipleSelection = true; panel.canChooseDirectories = false; if panel.runModal() == .OK { openURLs(panel.urls) } }
     func openURLs(_ urls: [URL]) {

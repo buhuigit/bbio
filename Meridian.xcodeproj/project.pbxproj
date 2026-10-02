@@ -5,6 +5,8 @@
 	};
 	objectVersion = 56;
 	objects = {
+D33C00000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Meridian/SearchUI/SearchPanel.swift"; sourceTree = SOURCE_ROOT; };
+D33C00000000000000000002 = { isa = PBXBuildFile; fileRef = D33C00000000000000000001; };
 		FF86209F4C91B6AEF44CAE26 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeridianTests/WorkspaceTests.swift"; sourceTree = SOURCE_ROOT; };
 		9C5DE4CB8D409D2FBD3637EE = { isa = PBXBuildFile; fileRef = FF86209F4C91B6AEF44CAE26; };
 		FBAC4E0950DD0AD7848835F9 = {
@@ -94,6 +96,7 @@
 			sourceTree = "<group>";
 			children = (
 				F800F9DFF961D71734D02D4B,
+D33C00000000000000000001,
 				C2B997347E3E8E619A8F4DBE,
 				AB9B8B54F4DEFDED4540625A,
 				ECD57B12CCF13F4118FB5BA5,
@@ -154,6 +157,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4F84CFC790A8D1A2827A3B45,
+D33C00000000000000000002,
 				4BFC8B421C5BA4EEB4A16907,
 				1116B639C4F317FED2F99F46,
 				CEFDC4E89500B7414135A9BB,

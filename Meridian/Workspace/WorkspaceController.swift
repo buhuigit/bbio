@@ -12,6 +12,7 @@ import MeridianCore
     private(set) var active: UUID?
     var presentation = WorkspacePresentation()
     var onChange: (() -> Void)?
+    var onSearchChange: (() -> Void)?
     var onError: ((String) -> Void)?
     var editingPaused = false
     private var states: [UUID: TabState] = [:]
@@ -59,7 +60,7 @@ import MeridianCore
             }
             session.onCapture = { [weak self] edit in
                 guard let self else { return }
-                do { try self.saves.enqueue(edit); self.metadataChanged(); self.armMaintenance() }
+                do { try self.saves.enqueue(edit); self.metadataChanged(); self.armMaintenance(); self.onSearchChange?() }
                 catch { self.editingPaused = true; self.onError?("待保存事件未能入队，已暂停修改。请导出副本并保留当前窗口。") }
             }
         }
@@ -131,6 +132,19 @@ import MeridianCore
         order.swapAt(i,i + delta); metadataChanged(); onChange?()
     }
     func snapshot(_ session: DocumentSession) -> TextSnapshot { TextSnapshot(documentID: session.id, revision: session.storage.revision, text: session.storage.string) }
+    var searchDocuments: [SearchDocument] {
+        order.map { SearchDocument(id:$0,revision:sessions[$0]?.storage.revision ?? metadata[$0]?.durableRevision ?? 0) }
+    }
+    func searchSnapshot(_ id: UUID) async throws -> TextSnapshot {
+        guard order.contains(id) else { throw TextError.invalidRange }
+        if let session = sessions[id] { return snapshot(session) }
+        let recovered = try await worker.restore(id)
+        // A user may have opened/edited this cold document during the read.
+        guard order.contains(id) else { throw TextError.invalidRange }
+        if let session = sessions[id] { return snapshot(session) }
+        guard recovered.isComplete, let snapshot = recovered.snapshot else { throw TextError.invalidRange }
+        return snapshot
+    }
     func saveFile(_ session: DocumentSession, to url: URL, encoding: FileEncoding, bom: Bool, saveAs: Bool) async throws {
         let snapshot = snapshot(session), prior = saveAs ? nil : session.binding
         try await saves.ensureDurable([session.id: snapshot.revision])

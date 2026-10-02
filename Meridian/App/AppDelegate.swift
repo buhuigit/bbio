@@ -89,6 +89,7 @@ import MeridianCore
         let editParent=NSMenuItem(); editParent.title="编辑"; let edit=NSMenu(title:"编辑")
         for (label,selector,key) in [("撤销","undo:","z"),("重做","redo:","Z"),("剪切","cut:","x"),("复制","copy:","c"),("粘贴纯文本","paste:","v"),("全选","selectAll:","a")] { let item=edit.addItem(withTitle:label,action:Selector(selector),keyEquivalent:key); if key == "Z" { item.keyEquivalentModifierMask=[.command,.shift] } }
         editParent.submenu=edit; root.addItem(editParent)
+        group("搜索",[("当前文稿查找",#selector(MainWindowController.findCurrent(_:)),"f"),("全部打开标签查找",#selector(MainWindowController.findAllTabs(_:)),"F"),("下一处",#selector(MainWindowController.findNext(_:)),"g"),("上一处",#selector(MainWindowController.findPrevious(_:)),"G")])
         group("视图",[("显示/隐藏侧栏",#selector(MainWindowController.toggleSidebar(_:)),""),("显示/隐藏检查器",#selector(MainWindowController.toggleInspector(_:)),""),("自动折行",#selector(MainWindowController.toggleWrap(_:)),""),("主题…",#selector(MainWindowController.themeMenu(_:)),"")])
         group("标签",[("全部打开标签…",#selector(MainWindowController.allTabs(_:)),""),("保留的草稿…",#selector(MainWindowController.retainedMenu(_:)),""),("上一个标签",#selector(MainWindowController.previousTab(_:)),"{"),("下一个标签",#selector(MainWindowController.nextTab(_:)),"}"),("向左移动标签",#selector(MainWindowController.moveTabLeft(_:)),""),("向右移动标签",#selector(MainWindowController.moveTabRight(_:)),"")])
         NSApp.mainMenu=root

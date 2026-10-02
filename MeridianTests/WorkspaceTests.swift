@@ -106,12 +106,23 @@ final class WorkspaceTests: XCTestCase {
         controller.editor.insertText("visible text",replacementRange:NSRange(location:0,length:0))
         XCTAssertEqual(controller.model.activeSession?.storage.string,"visible text")
         try await Task.sleep(for:.milliseconds(500)); controller.window?.displayIfNeeded()
-        if let bitmap=content.bitmapImageRepForCachingDisplay(in:content.bounds) {
-            content.cacheDisplay(in:content.bounds,to:bitmap)
+        var bitmap = content.bitmapImageRepForCachingDisplay(in:content.bounds)
+        var topInset: CGFloat = 0
+        var captureUnavailable = false
+        if ProcessInfo.processInfo.environment["MERIDIAN_WINDOW_CAPTURE"] == "1", let window = controller.window {
+            // Explicit local-only capture of this test window; never capture the desktop.
+            let url = root.appendingPathComponent("window.png")
+            let capture = Process(); capture.executableURL = URL(fileURLWithPath:"/usr/sbin/screencapture")
+            capture.arguments = ["-x","-o","-l",String(window.windowNumber),url.path]
+            try capture.run(); capture.waitUntilExit()
+            if capture.terminationStatus == 0 { bitmap = NSBitmapImageRep(data:try Data(contentsOf:url)); topInset = window.frame.height-content.bounds.height }
+            else { captureUnavailable = true; bitmap = nil }
+        } else if let bitmap { content.cacheDisplay(in:content.bounds,to:bitmap) }
+        if let bitmap {
             let scale=CGFloat(bitmap.pixelsWide)/content.bounds.width
             func contrast(_ region: NSRect) -> CGFloat {
                 var minimum: CGFloat = 1, maximum: CGFloat = 0
-                for y in stride(from:Int(region.minY*scale),to:Int(region.maxY*scale),by:2) {
+                for y in stride(from:Int((region.minY + topInset)*scale),to:Int((region.maxY + topInset)*scale),by:2) {
                     for x in stride(from:Int(region.minX*scale),to:Int(region.maxX*scale),by:2) {
                         if let color=bitmap.colorAt(x:x,y:y)?.usingColorSpace(.deviceRGB) {
                             let value=(color.redComponent+color.greenComponent+color.blueComponent)/3
@@ -135,6 +146,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(controller.window?.isVisible ?? false)
         XCTAssertEqual(controller.editor.string,"visible text")
         try await controller.model.prepareShutdown(); controller.close()
+        if captureUnavailable { throw XCTSkip("The local test window could not be captured; window drawing requires manual verification.") }
     }
     @MainActor func testEmptyTabCloseFailureRetainsSessionAndOpenTab() async throws {
         let root=FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S2-CloseFailure-\(UUID().uuidString)")
@@ -165,5 +177,74 @@ final class WorkspaceTests: XCTestCase {
             await Task.yield()
         }
         XCTAssertTrue(done); XCTAssertTrue(saves.scheduler.allSaved())
+    }
+}
+
+extension WorkspaceTests {
+    @MainActor private func waitForSearch(_ panel: SearchPanel) async throws {
+        let deadline = Date().addingTimeInterval(5)
+        while panel.search.isSearching && Date() < deadline { try await Task.sleep(for:.milliseconds(10)) }
+        XCTAssertFalse(panel.search.isSearching)
+    }
+    @MainActor func testSearchFindsColdAndUnsavedTabsWithoutLoadingColdEditor() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S3-Cold-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let prior = WorkspaceController(); try await prior.start(paths:WorkspacePaths(root:root))
+        let cold = try XCTUnwrap(prior.activeSession)
+        cold.storage.replaceCharacters(in:NSRange(location:0,length:0),with:"冷草稿中的猫")
+        try await prior.newDocument(); try await prior.prepareShutdown()
+        let controller = MainWindowController(); await controller.start(paths:WorkspacePaths(root:root))
+        defer { controller.close() }
+        XCTAssertNil(controller.model.sessions[cold.id])
+        let hot = try XCTUnwrap(controller.model.activeSession)
+        hot.storage.replaceCharacters(in:NSRange(location:0,length:0),with:"新输入猫🙂")
+        XCTAssertFalse(controller.model.saves.scheduler.status(hot.id)?.isSaved ?? true)
+        let panel = controller.searchPanel; panel.queryField.stringValue = "猫"; panel.show(allTabs:true)
+        try await waitForSearch(panel)
+        XCTAssertEqual(Set(panel.search.results.map { $0.hit.documentID }),[cold.id,hot.id])
+        XCTAssertNil(controller.model.sessions[cold.id],"Search must not allocate an editor/undo stack for cold documents")
+        try await controller.model.close(cold.id); try await waitForSearch(panel)
+        XCTAssertEqual(panel.search.results.map { $0.hit.documentID },[hot.id])
+        try await controller.model.prepareShutdown()
+    }
+    @MainActor func testSearchRejectsStaleClickAndReplacementAndUndoIsAtomic() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S3-Replace-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller = MainWindowController(); await controller.start(paths:WorkspacePaths(root:root))
+        defer { controller.close() }
+        let session = try XCTUnwrap(controller.model.activeSession), panel = controller.searchPanel
+        session.storage.replaceCharacters(in:NSRange(location:0,length:0),with:"猫\r\n🙂猫 猫")
+        session.undo.groupsByEvent = false
+        panel.queryField.stringValue = "猫"; panel.show(allTabs:false); try await waitForSearch(panel)
+        let old = try XCTUnwrap(panel.search.results.first)
+        let plan = try ReplacementPlan.make(snapshot:controller.model.snapshot(session),query:"猫",replacement:"狗狗",sensitive:false)
+        XCTAssertTrue(panel.apply(plan)); XCTAssertEqual(session.storage.string,"狗狗\r\n🙂狗狗 狗狗")
+        session.undo.undo(); XCTAssertEqual(session.storage.string,"猫\r\n🙂猫 猫")
+        session.undo.redo(); XCTAssertEqual(session.storage.string,"狗狗\r\n🙂狗狗 狗狗")
+        XCTAssertFalse(panel.apply(plan))
+        controller.editor.setSelectedRange(NSRange(location:2,length:0))
+        panel.selectValidated(old); XCTAssertEqual(controller.editor.selectedRange(),NSRange(location:2,length:0))
+        try await waitForSearch(panel); XCTAssertTrue(panel.search.results.isEmpty)
+        try await controller.model.prepareShutdown()
+    }
+    @MainActor func testSearchHighlightAndMarkedTextDoNotChangeBodyOrUndo() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S3-Highlight-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller = MainWindowController(); await controller.start(paths:WorkspacePaths(root:root)); controller.showWindow(nil)
+        defer { controller.close() }
+        let session = try XCTUnwrap(controller.model.activeSession), panel = controller.searchPanel
+        session.storage.replaceCharacters(in:NSRange(location:0,length:0),with:"猫\n🙂猫")
+        let revision = session.storage.revision
+        session.storage.setAttributes([.foregroundColor:NSColor.systemBlue],range:NSRange(location:0,length:1))
+        panel.queryField.stringValue = "猫"; panel.show(allTabs:false); try await waitForSearch(panel)
+        XCTAssertEqual(controller.editor.searchRanges.count,2)
+        controller.window?.contentView?.layoutSubtreeIfNeeded(); controller.editor.displayIfNeeded()
+        XCTAssertEqual(session.storage.revision,revision); XCTAssertFalse(session.undo.canUndo)
+        XCTAssertEqual(session.storage.attributes(at:0,effectiveRange:nil)[.foregroundColor] as? NSColor,.systemBlue)
+        let plan = try ReplacementPlan.make(snapshot:controller.model.snapshot(session),query:"猫",replacement:"狗",sensitive:false)
+        controller.editor.setMarkedText("pin",selectedRange:NSRange(location:3,length:0),replacementRange:NSRange(location:0,length:0))
+        XCTAssertTrue(controller.editor.hasMarkedText()); XCTAssertFalse(panel.apply(plan))
+        controller.editor.unmarkText(); panel.hide(); XCTAssertTrue(controller.editor.searchRanges.isEmpty)
+        try await controller.model.prepareShutdown()
     }
 }

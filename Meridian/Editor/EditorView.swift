@@ -2,6 +2,28 @@ import AppKit
 
 @MainActor
 final class EditorView: NSTextView {
+    var searchRanges: [NSRange] = [] { didSet { needsDisplay = true } }
+    // Independent background overlay: syntax/diagnostic attributes and character storage are untouched.
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in:rect)
+        guard let layout = textLayoutManager, let manager = layout.textContentManager,
+              let viewport = layout.textViewportLayoutController.viewportRange else { return }
+        let origin = manager.documentRange.location
+        let start = manager.offset(from:origin,to:viewport.location)
+        let end = manager.offset(from:origin,to:viewport.endLocation)
+        NSGraphicsContext.saveGraphicsState(); defer { NSGraphicsContext.restoreGraphicsState() }
+        rect.intersection(visibleRect).clip()
+        NSColor.findHighlightColor.withAlphaComponent(0.35).setFill()
+        for hit in searchRanges where hit.location < end && NSMaxRange(hit) > start {
+            guard let a = manager.location(origin,offsetBy:max(start,hit.location)),
+                  let b = manager.location(origin,offsetBy:min(end,NSMaxRange(hit))),
+                  let range = NSTextRange(location:a,end:b) else { continue }
+            layout.enumerateTextSegments(in:range,type:.standard,options:[.rangeNotRequired]) { _, frame, _, _ in
+                frame.offsetBy(dx:self.textContainerOrigin.x,dy:self.textContainerOrigin.y).intersection(rect).fill()
+                return true
+            }
+        }
+    }
     var documentUndo: UndoManager?
     var enforcesProbeLimits = true
     var acceptsEdit: ((NSRange, String) -> Bool)?
