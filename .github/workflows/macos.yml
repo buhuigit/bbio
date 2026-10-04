@@ -36,8 +36,8 @@ jobs:
           uname -m
       - name: Core correctness tests
         run: bash scripts/test.sh core
-      - name: Native editor, workspace, search and file tests
-        run: bash scripts/test.sh native-s3
+      - name: Native editor, workspace, types, search and file tests
+        run: bash scripts/test.sh native-s4
       - name: Isolated storage and search mechanism smoke
         run: bash scripts/probes.sh 1
       - name: S1 isolated crash recovery smoke

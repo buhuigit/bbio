@@ -14,7 +14,7 @@ case "${1:-core}" in
       -resultBundlePath ".build/native-$(date +%Y%m%d-%H%M%S).xcresult" \
       -only-testing:MeridianTests/CapturingTextStorageTests CODE_SIGNING_ALLOWED=NO test
     ;;
-  native-s2|native-s3)
+  native-s2|native-s3|native-s4)
     xcodebuild -project Meridian.xcodeproj -scheme Meridian -configuration Debug \
       -derivedDataPath .build/xcode-tests -destination 'platform=macOS' \
       -onlyUsePackageVersionsFromResolvedFile \
@@ -43,5 +43,5 @@ case "${1:-core}" in
       -onlyUsePackageVersionsFromResolvedFile \
       -only-testing:MeridianUITests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- test
     ;;
-  *) echo 'Usage: scripts/test.sh [core|native|native-s2|native-s3|native-s0|native-s0-check|ui]' >&2; exit 2 ;;
+  *) echo 'Usage: scripts/test.sh [core|native|native-s2|native-s3|native-s4|native-s0|native-s0-check|ui]' >&2; exit 2 ;;
 esac

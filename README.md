@@ -1,6 +1,6 @@
 # Meridian / bbio
 
-面向 macOS 的多标签文本编辑器，优先保证本机草稿可靠保存与全标签检索。当前完成 S0 架构验证、S1 文档/存储核心，并完成 **S3 当前文稿与全标签检索**。阶段构建由 GitHub Actions 核对。
+面向 macOS 的多标签文本编辑器，优先保证本机草稿可靠保存与全标签检索。当前完成 S0 架构验证、S1 文档/存储核心，并接入 **S4 普通文本、JSON、Markdown、CSV、SQL 类型能力**。阶段构建由 GitHub Actions 核对。
 
 ## 当前可用范围
 
@@ -22,7 +22,7 @@
 bash scripts/test.sh core    # 文档、Unicode、调度、存储、备份核心测试
 bash scripts/reliability.sh 100 # S1 隔离强杀/恢复/压缩/备份，默认 seed=20260930
 bash scripts/test.sh native  # 轻量 AppKit 字符捕获与独立撤销测试
-bash scripts/test.sh native-s3 # S0 正确性与 S2/S3 窗口/会话/文件/搜索回归，不包含性能全量
+bash scripts/test.sh native-s4 # S0 正确性与 S2/S3/S4 窗口/会话/文件/搜索/类型回归，不包含性能全量
 bash scripts/test.sh native-s0 # 完整原生机制与 20 次性能样本，只在测试机按需运行
 bash scripts/probes.sh 20     # 隔离 SQLite 强杀/事务、搜索性能与 Unicode 探针
 bash scripts/test.sh ui      # GUI 输入/退出/恢复验收，按需运行，不默认放入 GitHub
@@ -38,6 +38,7 @@ bash scripts/build.sh       # 本机备用构建入口，默认优先 GitHub
 - [开发接手说明](docs/DEVELOPMENT_BRIEF.md)
 - [研究记录](docs/research/README.md)
 - [S3 检索与替换记录](docs/research/s3-search-results.md)
+- [S4 类型模块记录](docs/research/s4-types-results.md)
 - [S2 纯文本 Alpha 接入](docs/research/s2-alpha-results.md)
 - [S1 核心与故障验收](docs/research/s1-core-results.md)
 - [S0 架构验证结论](docs/research/architecture-validation.md)

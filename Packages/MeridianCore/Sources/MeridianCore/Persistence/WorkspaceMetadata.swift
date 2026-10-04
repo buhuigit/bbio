@@ -8,6 +8,7 @@ public struct TabState: Codable, Equatable, Sendable {
     public var scrollOffset = 0.0
     public var wrapEnabled = true
     public var language = "text"
+    public var languageOptions = LanguageOptions()
     public init(documentID: UUID) { self.documentID = documentID }
 }
 public struct WorkspacePresentation: Codable, Sendable {
@@ -21,15 +22,22 @@ public struct WorkspacePresentation: Codable, Sendable {
 extension WorkspaceStore {
     public func tabStates() throws -> [TabState] {
         try withDatabase(readOnly: true) { db in
-            try db.query("SELECT t.doc_id,t.selection_start,t.selection_length,t.scroll_anchor_utf16,t.scroll_offset,t.wrap_enabled,d.language_id FROM tabs t JOIN documents d ON d.id=t.doc_id ORDER BY position,t.doc_id").map { row in
+            try db.query("SELECT t.doc_id,t.selection_start,t.selection_length,t.scroll_anchor_utf16,t.scroll_offset,t.wrap_enabled,d.language_id,d.language_options_json FROM tabs t JOIN documents d ON d.id=t.doc_id ORDER BY position,t.doc_id").map { row in
                 guard let id = row[0].text.flatMap(UUID.init(uuidString:)), let start = row[1].integer, let length = row[2].integer, let anchor = row[3].integer else { throw StoreFailure(.invalidData, operation: "tab state") }
                 var state = TabState(documentID: id)
                 state.selectionStart = Int(start); state.selectionLength = Int(length); state.scrollAnchor = Int(anchor)
                 if case .real(let v) = row[4] { state.scrollOffset = v }
                 else { state.scrollOffset = Double(row[4].integer ?? 0) }
                 state.wrapEnabled = row[5].integer == 1; state.language = row[6].text ?? "text"
+                if let text = row[7].text, text != "{}" { state.languageOptions = (try? JSONDecoder().decode(LanguageOptions.self,from:Data(text.utf8))) ?? .init() }
                 return state
             }
+        }
+    }
+    public func languageOptions(_ id: UUID) throws -> LanguageOptions {
+        try withDatabase(readOnly:true) { db in
+            guard let text = try db.query("SELECT language_options_json FROM documents WHERE id=?",[.text(id.uuidString)]).first?.first?.text, text != "{}" else { return .init() }
+            return (try? JSONDecoder().decode(LanguageOptions.self,from:Data(text.utf8))) ?? .init()
         }
     }
     public func saveTabs(_ states: [TabState], active: UUID?, presentation: WorkspacePresentation) throws {
@@ -38,7 +46,7 @@ extension WorkspaceStore {
             for (position, state) in states.enumerated() {
                 guard state.selectionStart >= 0, state.selectionLength >= 0, state.scrollAnchor >= 0, state.scrollOffset.isFinite else { throw StoreFailure(.invalidData, operation: "tab coordinates") }
                 try db.write("UPDATE tabs SET position=?,selection_start=?,selection_length=?,scroll_anchor_utf16=?,scroll_offset=?,wrap_enabled=? WHERE doc_id=?", [.integer(Int64(position)), .integer(Int64(state.selectionStart)), .integer(Int64(state.selectionLength)), .integer(Int64(state.scrollAnchor)), .real(state.scrollOffset), .integer(state.wrapEnabled ? 1 : 0), .text(state.documentID.uuidString)])
-                try db.write("UPDATE documents SET language_id=? WHERE id=?", [.text(state.language), .text(state.documentID.uuidString)])
+                try db.write("UPDATE documents SET language_id=?,language_options_json=? WHERE id=?", [.text(state.language), .text(String(decoding:try JSONEncoder().encode(state.languageOptions),as:UTF8.self)), .text(state.documentID.uuidString)])
             }
             if let active, !(try db.query("SELECT doc_id FROM tabs WHERE doc_id=?", [.text(active.uuidString)])).isEmpty {
                 try db.write("UPDATE workspace_state SET active_doc_id=?,window_state_json=? WHERE id=1", [.text(active.uuidString), .text(encoded)])
@@ -72,6 +80,7 @@ extension WorkspaceStore {
     }
 }
 extension StoreWorker {
+    public func languageOptions(_ id: UUID) async throws -> LanguageOptions { try await use { try $0.languageOptions(id) } }
     public func tabStates() async throws -> [TabState] { try await use { try $0.tabStates() } }
     public func documents() async throws -> [DocumentMetadata] { try await use { try $0.documents() } }
     public func presentation() async throws -> WorkspacePresentation { try await use { try $0.presentation() } }

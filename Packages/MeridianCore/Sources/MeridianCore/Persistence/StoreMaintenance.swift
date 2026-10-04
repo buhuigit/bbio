@@ -160,7 +160,7 @@ extension WorkspaceStore {
         let db = try StoreDatabase(url, readOnly: true)
         guard try db.query("PRAGMA integrity_check").first?.first?.text == "ok" else { throw StoreFailure(.corruption, operation: "backup integrity") }
         let version = try db.query("PRAGMA user_version")[0][0].integer ?? -1
-        guard version == 1 || version == Int64(schemaVersion) else { throw StoreFailure(.incompatibleVersion, operation: "backup version") }
+        guard version >= 1 && version <= Int64(schemaVersion) else { throw StoreFailure(.incompatibleVersion, operation: "backup version") }
         guard try db.query("PRAGMA foreign_key_check").isEmpty,
               try db.query("SELECT id,last_clean_shutdown FROM workspace_state").count == 1 else { throw StoreFailure(.corruption, operation: "backup workspace") }
         _ = try db.query("SELECT doc_id,position,selection_start,selection_length,scroll_anchor_utf16,scroll_offset,wrap_enabled,preview_mode FROM tabs LIMIT 0")

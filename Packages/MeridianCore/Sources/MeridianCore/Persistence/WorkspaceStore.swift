@@ -52,7 +52,7 @@ public struct MaintenanceCandidate: Sendable {
 /// Each operation has a scoped SQLite handle, and serialization spans all connections.
 /// The lifetime lock prevents other instances opening this workspace for writing.
 public final class WorkspaceStore: @unchecked Sendable {
-    public static let schemaVersion = 2
+    public static let schemaVersion = 3
     public let paths: WorkspacePaths
     private let workspaceLock: WorkspaceLock
     private let mutex = NSLock()
@@ -103,7 +103,9 @@ public final class WorkspaceStore: @unchecked Sendable {
                 }
                 if migrationFailure { throw StoreFailure(.io, operation: "injected migration failure") }
             }
-            try db.execute("PRAGMA user_version=2")
+            if version < 3 { try db.execute("ALTER TABLE documents ADD COLUMN language_options_json TEXT NOT NULL DEFAULT '{}';") }
+            if migrationFailure { throw StoreFailure(.io, operation:"injected migration failure") }
+            try db.execute("PRAGMA user_version=3")
         } }
         let previousClean = try db.query("SELECT last_clean_shutdown FROM workspace_state WHERE id=1")[0][0].integer == 1
         var integrityFailure: StoreFailure?

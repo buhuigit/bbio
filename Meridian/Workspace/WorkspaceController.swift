@@ -52,6 +52,7 @@ import MeridianCore
             if !restored.isComplete { recoveryOnly = true; onError?("文稿只能恢复到最后一个已验证版本，原库已保留，当前只读。") }
             _ = try UTF8Coordinates(snapshot.codeUnits)
             let session = DocumentSession(title: titles[id] ?? "未命名", snapshot: snapshot, tab: states[id] ?? TabState(documentID: id), binding: try await worker.fileBinding(id))
+            session.tab.languageOptions = try await worker.languageOptions(id)
             sessions[id] = session
             if saves.scheduler.status(id) == nil { try saves.register(id, persistedRevision: snapshot.revision) }
             else { saves.cancelClose(id) }
@@ -108,6 +109,7 @@ import MeridianCore
         saves.requestClose(id)
         do {
             try await saves.ensureDurable([id: session.storage.revision])
+            try await persistPresentation()
             try await worker.closeDocument(id, requiredRevision: session.storage.revision)
         } catch { saves.cancelClose(id); throw error }
         order.removeAll { $0 == id }; sessions.removeValue(forKey: id); states.removeValue(forKey: id)

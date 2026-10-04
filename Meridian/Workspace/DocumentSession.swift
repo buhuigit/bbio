@@ -41,6 +41,7 @@ final class DocumentSession {
         storage = CapturingTextStorage(documentID: snapshot.documentID)
         content.textStorage = storage; writer = nil
         storage.restore(snapshot.text, revision: snapshot.revision)
+        storage.addAttributes([.font:NSFont.monospacedSystemFont(ofSize:14,weight:.regular),.foregroundColor:NSColor.textColor],range:NSRange(location:0,length:storage.length))
         persistedRevision = snapshot.revision
         preferredNewline = TextFileCodec.preferredNewline(snapshot.codeUnits)
         selection = NSRange(location: min(tab.selectionStart, storage.length), length: min(tab.selectionLength, max(0, storage.length - min(tab.selectionStart,storage.length))))

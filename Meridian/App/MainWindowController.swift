@@ -8,6 +8,7 @@ import MeridianCore
     private let emptyContent = NSTextContentStorage()
     let editor: EditorView
     let scroll = NSScrollView()
+    lazy var typePanel = TypePanel(model:model,editor:editor,scroll:scroll)
     lazy var searchPanel = SearchPanel(model:model,editor:editor)
     private var ruler: LineNumberRuler!
     private let tabStrip = NavigationStackView()
@@ -47,6 +48,11 @@ import MeridianCore
         let toolbar = NSToolbar(identifier: "workspace-toolbar"); toolbar.delegate = self; toolbar.displayMode = .iconAndLabel; window.toolbar = toolbar
         model.onChange = { [weak self] in self?.refresh() }
         model.onSearchChange = { [weak self] in self?.searchPanel.refreshScope() }
+        typePanel.onSettings = { [weak self] in self?.captureViewState(); self?.refreshStatus() }
+        typePanel.onLayout = { [weak self] in
+            guard let self else { return }
+            self.inspector.isHidden = self.typePanel.hasPreview || !self.model.presentation.inspector || (self.window?.frame.width ?? 1240) < 1000
+        }
         searchPanel.onVisibility = { [weak self] in self?.refresh() }
         searchPanel.onNavigate = { [weak self] result in
             guard let self, !self.editor.hasMarkedText(), self.model.order.contains(result.hit.documentID), result.generation == self.searchPanel.search.generation else { return }
@@ -117,19 +123,23 @@ import MeridianCore
         inspector.addArrangedSubview(undoNote)
         inspector.addArrangedSubview(NSButton(title: "清除当前撤销历史",target: self,action: #selector(clearUndo(_:))))
         inspector.addArrangedSubview(NSButton(title: "显示磁盘副本",target: self,action: #selector(viewDiskCopy(_:))))
-        body.orientation = .horizontal; body.spacing = 1; body.addArrangedSubview(sidebar); body.addArrangedSubview(searchPanel.resultsView); body.addArrangedSubview(scroll); body.addArrangedSubview(inspector)
+        body.orientation = .horizontal; body.distribution = .fill; body.spacing = 1; body.addArrangedSubview(sidebar); body.addArrangedSubview(searchPanel.resultsView); body.addArrangedSubview(typePanel.surface); body.addArrangedSubview(inspector)
         placeholder.alignment = .center; placeholder.textColor = .secondaryLabelColor
         retryButton.target = self; retryButton.action = #selector(retry(_:)); exportButton.target = self; exportButton.action = #selector(exportCopy(_:))
         status.font = .systemFont(ofSize: 11); status.lineBreakMode = .byTruncatingMiddle
         let footer = NSStackView(views: [status,retryButton,exportButton]); footer.spacing = 12
-        let root = NSStackView(views: [tabScroller,searchPanel.bar,placeholder,body,footer]); root.orientation = .vertical; root.alignment = .leading; root.spacing = 0
+        let root = NSStackView(views: [tabScroller,typePanel.bar,searchPanel.bar,placeholder,body,footer]); root.orientation = .vertical; root.alignment = .leading; root.spacing = 0
         root.edgeInsets = NSEdgeInsets(top: 0,left: 0,bottom: 8,right: 0); root.translatesAutoresizingMaskIntoConstraints = false
         root.wantsLayer = true
         window?.contentView?.addSubview(root)
         if let content = window?.contentView { NSLayoutConstraint.activate([
             root.leadingAnchor.constraint(equalTo: content.leadingAnchor),root.trailingAnchor.constraint(equalTo: content.trailingAnchor),root.topAnchor.constraint(equalTo: content.topAnchor),root.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            typePanel.bar.widthAnchor.constraint(equalTo:root.widthAnchor),
             searchPanel.bar.widthAnchor.constraint(equalTo: root.widthAnchor),tabScroller.widthAnchor.constraint(equalTo: root.widthAnchor),body.widthAnchor.constraint(equalTo: root.widthAnchor),footer.widthAnchor.constraint(equalTo: root.widthAnchor,constant: -24),
             placeholder.widthAnchor.constraint(equalTo: root.widthAnchor),body.heightAnchor.constraint(greaterThanOrEqualToConstant: 250)]) }
+        typePanel.surface.widthAnchor.constraint(greaterThanOrEqualToConstant:300).isActive = true
+        typePanel.surface.heightAnchor.constraint(equalTo:body.heightAnchor).isActive = true
+        typePanel.surface.setContentHuggingPriority(.defaultLow,for:.horizontal)
         scroll.setContentHuggingPriority(.defaultLow,for: .horizontal)
     }
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
@@ -172,7 +182,9 @@ import MeridianCore
             statistics = ""; lineStarts = [0]; ruler.lineStarts = [0]
             if let session {
                 layout.replace(session.content); editor.documentUndo = session.undo; editor.preferredNewline = session.preferredNewline
-                editor.setSelectedRange(session.selection); applyWrapping(session)
+                editor.setSelectedRange(session.selection)
+                editor.typingAttributes = [.font:NSFont.monospacedSystemFont(ofSize:14,weight:.regular),.foregroundColor:NSColor.textColor]
+                applyWrapping(session)
                 ruler.restore(anchor:session.tab.scrollAnchor,offset:session.tab.scrollOffset)
                 presenter = session.binding.map { BoundFilePresenter(url: $0.url,onChange: { [weak self] in self?.checkDiskChanges() }) }
                 scheduleStatistics(); window?.makeFirstResponder(editor)
@@ -186,6 +198,7 @@ import MeridianCore
         sidebar.isHidden = (!searchPanel.bar.isHidden && searchPanel.allTabs) || !model.presentation.sidebar || (window?.frame.width ?? 1240) < 820
         inspector.isHidden = !model.presentation.inspector || (window?.frame.width ?? 1240) < 1000
         searchPanel.refreshScope()
+        typePanel.refresh()
         sizeNavigationDocuments()
         wrapButton.state = session?.tab.wrapEnabled == false ? .off : .on
         window?.title = session.map { "\($0.title) — Meridian" } ?? "Meridian"
@@ -247,8 +260,8 @@ import MeridianCore
         let count = min(max(0,position-start),max(0,source.length-start))
         let column = source.substring(with: NSRange(location: min(start,source.length),length: count)).count + 1
         let backlog = model.saves.scheduler.isBacklogged(at: ProcessInfo.processInfo.systemUptime) ? " · 保存积压，可重试/导出" : ""
-        status.stringValue = message ?? "行 \(line)，列 \(column) · 纯文本 · \(session.binding?.encoding.label ?? "UTF-8") · \(saved) · \(file)\(backlog)"
-        details.stringValue = "\(session.title)\n\n纯文本\n\(statistics)\n\(session.binding?.encoding.label ?? "UTF-8") · \(session.binding?.newline ?? "LF")\n\n\(session.binding?.url.path ?? "本机草稿")\n\n\(saved)\n\(file)"
+        status.stringValue = message ?? "行 \(line)，列 \(column) · \(typePanel.activeLanguage.label) · \(session.binding?.encoding.label ?? "UTF-8") · \(saved) · \(file)\(backlog)"
+        details.stringValue = "\(session.title)\n\n\(typePanel.activeLanguage.label)\n\(statistics)\n\(session.binding?.encoding.label ?? "UTF-8") · \(session.binding?.newline ?? "LF")\n\n\(session.binding?.url.path ?? "本机草稿")\n\n\(saved)\n\(file)"
     }
     private func scheduleStatistics() {
         statisticsTask?.cancel()
@@ -264,12 +277,12 @@ import MeridianCore
             self.statistics = "\(value.0) 字符 · \(value.1.count) 行"; self.lineStarts = value.1; self.ruler.lineStarts = value.1; self.ruler.needsDisplay = true; self.refreshStatus()
         }
     }
-    func textDidChange(_ notification: Notification) { message = nil; scheduleStatistics(); captureViewState(); refreshStatus() }
+    func textDidChange(_ notification: Notification) { typePanel.refresh(); message = nil; scheduleStatistics(); captureViewState(); refreshStatus() }
     func textViewDidChangeSelection(_ notification: Notification) { captureViewState(); if !bindingView { searchPanel.editorSelectionDidChange() }; refreshStatus() }
-    @objc private func scrolled(_ note: Notification) { captureViewState(); ruler.needsDisplay = true }
+    @objc private func scrolled(_ note: Notification) { guard !bindingView else { return }; captureViewState(); typePanel.renderViewport(); ruler.needsDisplay = true }
     func windowDidResize(_ notification: Notification) { if let size = window?.contentView?.bounds.size { model.presentation.width = size.width; model.presentation.height = size.height }; captureViewState(); refresh() }
-    func windowShouldClose(_ sender: NSWindow) -> Bool { endComposition(); captureViewState(); model.saves.flush(); return true }
-    func windowDidBecomeKey(_ notification: Notification) { checkDiskChanges() }
+    func windowShouldClose(_ sender: NSWindow) -> Bool { typePanel.stop(); endComposition(); captureViewState(); model.saves.flush(); return true }
+    func windowDidBecomeKey(_ notification: Notification) { typePanel.refresh(); checkDiskChanges() }
     @objc func sleeping(_ notification: Notification) { endComposition(); captureViewState(); model.saves.flush() }
     @objc func waking(_ notification: Notification) { model.saves.flush(); checkDiskChanges() }
     func pauseForTermination() { endComposition(); captureViewState(); model.editingPaused = true; refresh() }

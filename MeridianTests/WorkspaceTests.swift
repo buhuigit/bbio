@@ -274,7 +274,7 @@ extension WorkspaceTests {
             while controller.model.active != id && Date() < limit { try await Task.sleep(for:.milliseconds(10)) }
             XCTAssertEqual(controller.editor.string,id == first.id ? "A猫\n猫" : "BBBB猫")
             XCTAssertEqual(controller.editor.selectedRange(),id == first.id ? NSRange(location:1,length:1) : NSRange(location:2,length:0))
-            let active = buttons(try XCTUnwrap(controller.window?.contentView)).filter { $0.bezelStyle == .rounded && $0.state == .on }
+            let active = buttons(try XCTUnwrap(controller.window?.contentView)).filter { $0.bezelStyle == .rounded && $0.state == .on && $0.identifier.flatMap({ UUID(uuidString:$0.rawValue) }) != nil }
             XCTAssertEqual(active.count,1); XCTAssertEqual(active.first?.identifier?.rawValue,id.uuidString); XCTAssertNotNil(active.first?.image)
         }
         let panel = controller.searchPanel; panel.queryField.stringValue = "猫"; panel.show(allTabs:true)
@@ -350,5 +350,166 @@ extension WorkspaceTests {
             }
         }
         try await controller.model.prepareShutdown()
+    }
+}
+
+
+extension WorkspaceTests {
+    @MainActor private func typeResourceSample(_ phase: String) {
+        // Ambient WebKit processes may belong to other apps; do not attribute their RSS to Meridian.
+        let process = Process(), pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath:"/bin/ps"); process.arguments = ["-axo","pid=,rss=,comm="]
+        process.standardOutput = pipe; process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+            let output = String(decoding:pipe.fileHandleForReading.readDataToEndOfFile(),as:UTF8.self); process.waitUntilExit()
+            let own = String(ProcessInfo.processInfo.processIdentifier)
+            let lines = output.split(separator:"\n").filter { line in
+                let parts = line.split(whereSeparator: { $0.isWhitespace })
+                return parts.first.map(String.init) == own || line.contains("com.apple.WebKit")
+            }
+            print("S4_RESOURCE \(phase): PID RSS_KiB executable; ambient WebKit, not attributable\n"+lines.joined(separator:"\n"))
+        } catch { print("S4_RESOURCE \(phase): process sample unavailable") }
+    }
+    @MainActor private func waitForTypes(_ controller: MainWindowController) async throws {
+        let deadline = Date().addingTimeInterval(8)
+        while controller.typePanel.result == nil && Date() < deadline { try await Task.sleep(for:.milliseconds(30)) }
+        XCTAssertNotNil(controller.typePanel.result)
+    }
+    @MainActor func testS4JSONFormattingAtomicUndoStalePlanAndRendering() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S4-JSON-\(UUID())")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller = MainWindowController(); await controller.start(paths:.init(root:root)); controller.showWindow(nil)
+        let session = try XCTUnwrap(controller.model.activeSession), editor = controller.editor
+        session.undo.groupsByEvent = false
+        let original = #"{"a":9007199254740993,"a":1e400,"b":-0}"#
+        session.undo.beginUndoGrouping(); editor.insertText(original,replacementRange:NSRange(location:0,length:0)); session.undo.endUndoGrouping()
+        controller.typePanel.choose(.json); try await waitForTypes(controller)
+        let revision = session.storage.revision
+        controller.window?.contentView?.layoutSubtreeIfNeeded(); editor.displayIfNeeded()
+        XCTAssertEqual(session.storage.revision,revision)
+        XCTAssertGreaterThan(controller.typePanel.renderingValidationCount,0)
+        var styled = false
+        if let layout = editor.textLayoutManager, let content = layout.textContentManager {
+            layout.ensureLayout(for:content.documentRange)
+            layout.enumerateRenderingAttributes(from:content.documentRange.location,reverse:false) { _, attributes, _ in
+                if let color = attributes[.foregroundColor] as? NSColor, color == .systemRed { styled = true }; return true
+            }
+        }
+        XCTAssertTrue(styled,"JSON string uses temporary rendering color")
+        XCTAssertTrue(controller.typePanel.result?.diagnostics.first?.warning == true)
+        let analyzer = LanguageAnalyzer(), snapshot = controller.model.snapshot(session)
+        let plan = try await analyzer.format(snapshot,compact:false)
+        XCTAssertTrue(controller.typePanel.apply(plan)); XCTAssertTrue(session.storage.string.contains("\n"))
+        session.undo.undo(); XCTAssertEqual(session.storage.string,original)
+        session.undo.redo(); XCTAssertTrue(session.storage.string.contains("\n"))
+        XCTAssertFalse(controller.typePanel.apply(plan))
+        let next = try await analyzer.format(controller.model.snapshot(session),compact:true)
+        session.undo.beginUndoGrouping()
+        editor.setMarkedText("组词",selectedRange:NSRange(location:2,length:0),replacementRange:NSRange(location:0,length:0))
+        XCTAssertFalse(controller.typePanel.apply(next))
+        controller.typePanel.choose(.csv)
+        XCTAssertEqual(controller.typePanel.activeLanguage,.json)
+        XCTAssertEqual(controller.typePanel.typePicker.indexOfSelectedItem,2)
+        editor.unmarkText(); session.undo.endUndoGrouping()
+        try await controller.model.prepareShutdown(); controller.close()
+    }
+    @MainActor func testS4PreviewLifecycleCSVSourceRangesAndTabIsolation() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S4-Preview-\(UUID())")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller = MainWindowController(); await controller.start(paths:.init(root:root)); controller.showWindow(nil)
+        let panel = controller.typePanel, first = try XCTUnwrap(controller.model.activeSession)
+        controller.editor.insertText("# 中🙂\n\n<script>alert(1)</script>\n![x](../secret)\n",replacementRange:NSRange(location:0,length:0))
+        panel.choose(.markdown); try await waitForTypes(controller); XCTAssertNil(panel.webHost)
+        typeResourceSample("before-preview")
+        panel.showPreview(2); try await waitForTypes(controller)
+        try await Task.sleep(for:.milliseconds(700))
+        typeResourceSample("preview-open")
+        XCTAssertNotNil(panel.webHost)
+        weak var host = panel.webHost
+        weak var view = panel.webHost?.webView
+        XCTAssertFalse(try XCTUnwrap(view).configuration.defaultWebpagePreferences.allowsContentJavaScript)
+        panel.showPreview(0); XCTAssertNil(panel.webHost); XCTAssertNil(host)
+        let releaseDeadline = Date().addingTimeInterval(5)
+        while view != nil && Date() < releaseDeadline { try await Task.sleep(for:.milliseconds(50)) }
+        XCTAssertNil(view)
+        try await Task.sleep(for:.milliseconds(700))
+        typeResourceSample("after-release")
+        try await controller.model.newDocument()
+        controller.editor.insertText("name,value\r\n中🙂,=1+2\r\n",replacementRange:NSRange(location:0,length:0))
+        panel.choose(.csv); panel.showPreview(2); try await waitForTypes(controller)
+        XCTAssertEqual(panel.table.numberOfRows,2); XCTAssertEqual(panel.table.numberOfColumns,2)
+        panel.locateCSV(row:1,column:1)
+        XCTAssertEqual((controller.editor.string as NSString).substring(with:controller.editor.selectedRange()),"=1+2")
+        let second = try XCTUnwrap(controller.model.activeSession)
+        second.tab.languageOptions.delimiter = 59; second.tab.languageOptions.header = true
+        try await controller.model.select(first.id)
+        XCTAssertNil(panel.result); XCTAssertNil(panel.webHost); XCTAssertEqual(panel.mode.selectedSegment,0)
+        try await waitForTypes(controller); XCTAssertEqual(panel.result?.documentID,first.id)
+        XCTAssertEqual(panel.activeLanguage,.markdown)
+        try await controller.model.select(second.id)
+        try await controller.model.prepareShutdown(); controller.close()
+        let reopened = WorkspaceController(); try await reopened.start(paths:.init(root:root))
+        XCTAssertEqual(reopened.activeSession?.tab.languageOptions.override,.csv)
+        XCTAssertEqual(reopened.activeSession?.tab.languageOptions.delimiter,59)
+        XCTAssertEqual(reopened.activeSession?.tab.languageOptions.header,true)
+        try await reopened.prepareShutdown()
+    }
+    @MainActor func testS4JSONTreeBatchesAndDisabledModuleKeepsSaving() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S4-Tree-\(UUID())")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller = MainWindowController(); await controller.start(paths:.init(root:root)); controller.showWindow(nil)
+        let panel = controller.typePanel, session = try XCTUnwrap(controller.model.activeSession)
+        let source = "[\n"+Array(repeating:"0",count:450).joined(separator:",\n")+"\n]"
+        controller.editor.insertText(source,replacementRange:NSRange(location:0,length:0)); panel.choose(.json); panel.showPreview(2)
+        try await waitForTypes(controller)
+        XCTAssertEqual(panel.tree.numberOfRows,202)
+        let old = controller.model.snapshot(session)
+        session.tab.languageOptions.enabled = false; panel.refresh()
+        XCTAssertEqual(panel.activeLanguage,.text); XCTAssertNil(panel.result); XCTAssertNil(panel.webHost)
+        controller.editor.insertText(" ",replacementRange:NSRange(location:0,length:0))
+        try await controller.model.saves.ensureDurable([session.id:session.storage.revision])
+        let stored = try await controller.model.worker.restore(session.id)
+        XCTAssertEqual(stored.snapshot?.text," "+old.text)
+        try await controller.model.prepareShutdown(); controller.close()
+    }
+}
+
+
+extension WorkspaceTests {
+    @MainActor func testS4CSVControlsUpdateHeaderDelimiterAndVisibleCells() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S4-CSV-\(UUID())")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller = MainWindowController(); await controller.start(paths:.init(root:root)); controller.showWindow(nil)
+        let panel = controller.typePanel, session = try XCTUnwrap(controller.model.activeSession)
+        let original = "名称;值\r\n中文;00123\r\n公式;=1+2\r\n"
+        controller.editor.insertText(original,replacementRange:NSRange(location:0,length:0)); panel.choose(.csv); panel.showPreview(2)
+        try await waitForTypes(controller); XCTAssertEqual(panel.table.numberOfColumns,1)
+        panel.delimiter.selectItem(at:2)
+        panel.refresh() // A save ACK during control tracking must not reset the pending choice.
+        XCTAssertEqual(panel.delimiter.indexOfSelectedItem,2)
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(panel.delimiter.action),to:panel.delimiter.target,from:panel.delimiter))
+        try await waitForTypes(controller)
+        XCTAssertEqual(panel.table.numberOfColumns,2); XCTAssertEqual(panel.table.numberOfRows,3)
+        panel.header.state = .on
+        panel.refresh()
+        XCTAssertEqual(panel.header.state,.on)
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(panel.header.action),to:panel.header.target,from:panel.header))
+        try await waitForTypes(controller)
+        XCTAssertTrue(session.tab.languageOptions.header)
+        XCTAssertEqual(panel.table.numberOfRows,2); XCTAssertEqual(panel.table.tableColumns.map(\.title),["名称","值"])
+        XCTAssertNotNil(panel.table.headerView)
+        controller.window?.contentView?.layoutSubtreeIfNeeded()
+        let cell = panel.table.view(atColumn:1,row:0,makeIfNecessary:true) as? NSTextField
+        XCTAssertEqual(cell?.stringValue,"00123")
+        panel.locateCSV(row:1,column:1)
+        XCTAssertEqual((controller.editor.string as NSString).substring(with:controller.editor.selectedRange()),"00123")
+        panel.header.performClick(nil); try await waitForTypes(controller)
+        XCTAssertEqual(panel.table.numberOfRows,3); XCTAssertEqual(panel.table.tableColumns.map(\.title),["列 1","列 2"])
+        panel.delimiter.selectItem(at:0); _ = NSApp.sendAction(try XCTUnwrap(panel.delimiter.action),to:panel.delimiter.target,from:panel.delimiter)
+        panel.delimiter.selectItem(at:2); _ = NSApp.sendAction(try XCTUnwrap(panel.delimiter.action),to:panel.delimiter.target,from:panel.delimiter)
+        try await waitForTypes(controller)
+        XCTAssertEqual(panel.table.numberOfColumns,2); XCTAssertEqual(session.storage.string,original)
+        try await controller.model.prepareShutdown(); controller.close()
     }
 }

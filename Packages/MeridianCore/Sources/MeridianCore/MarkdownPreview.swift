@@ -6,6 +6,10 @@ public enum MarkdownPreview {
 
     public static func html(_ source: String) -> String {
         let document = Document(parsing: source)
+        return html(document)
+    }
+
+    private static func html(_ document: Document) -> String {
         var visitor = HTMLVisitor()
         let body = visitor.visit(document)
         return """
@@ -14,6 +18,35 @@ public enum MarkdownPreview {
         <style>body{font:15px/1.7 -apple-system;margin:24px;color:#1d1d1f}pre,code{font-family:monospace}pre{white-space:pre-wrap}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px}a{color:#007aff}</style>
         </head><body>\(body)</body></html>
         """
+    }
+
+    public static func analyze(_ snapshot: TextSnapshot, includeHTML: Bool) throws -> (html: String?, outline: [OutlineEntry]) {
+        try Task.checkCancellation()
+        guard !AnalysisLimits.reduced(snapshot) else { throw TextError.resourceLimit }
+        let document = Document(parsing:snapshot.text)
+        let coordinates = try UTF8Coordinates(snapshot.codeUnits)
+        let bytes = Array(snapshot.text.utf8)
+        var starts = [0], i = 0
+        while i < bytes.count {
+            if bytes[i] == 13 { i += 1; if i < bytes.count && bytes[i] == 10 { i += 1 }; starts.append(i) }
+            else if bytes[i] == 10 { i += 1; starts.append(i) } else { i += 1 }
+        }
+        var stack: [(any Markup,Int)] = [(document,0)], count = 0, outline: [OutlineEntry] = []
+        while let (node,depth) = stack.popLast() {
+            try Task.checkCancellation(); count += 1
+            guard depth <= 256, count <= AnalysisLimits.nodes else { throw TextError.resourceLimit }
+            if let heading = node as? Heading, let range = heading.range,
+               starts.indices.contains(range.lowerBound.line-1), starts.indices.contains(range.upperBound.line-1), outline.count < 2000 {
+                let start = starts[range.lowerBound.line-1]+range.lowerBound.column-1
+                let end = starts[range.upperBound.line-1]+range.upperBound.column-1
+                if let sourceRange = try? coordinates.utf16Range(forByteRange:NSRange(location:start,length:max(0,end-start))) {
+                    outline.append(.init(heading.plainText,sourceRange))
+                }
+            }
+            for child in node.children.reversed() { stack.append((child,depth+1)) }
+        }
+        try Task.checkCancellation()
+        return (includeHTML ? html(document) : nil, outline)
     }
 
     public static func allowedExternalURL(_ value: String) -> URL? {
