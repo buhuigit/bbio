@@ -167,6 +167,8 @@ import MeridianCore
             bindingView = true
             defer { bindingView = false }
             boundID = session?.id
+            searchPanel.editorWillSwitchDocument()
+            statistics = ""; lineStarts = [0]; ruler.lineStarts = [0]
             if let session {
                 layout.replace(session.content); editor.documentUndo = session.undo; editor.preferredNewline = session.preferredNewline
                 editor.setSelectedRange(session.selection); applyWrapping(session)
@@ -194,10 +196,18 @@ import MeridianCore
         sidebarStack.addArrangedSubview(NSTextField(labelWithString: "打开的文稿"))
         for id in model.order {
             let button = NSButton(title: model.titles[id] ?? "未命名",target: self,action: #selector(selectTab(_:))); button.identifier = NSUserInterfaceItemIdentifier(id.uuidString)
-            button.state = model.active == id ? .on : .off; button.bezelStyle = .rounded; button.setAccessibilityLabel("切换到 \(button.title)")
+            let selected = model.active == id
+            button.setButtonType(.pushOnPushOff); button.bezelStyle = .rounded
+            button.state = selected ? .on : .off
+            button.bezelColor = selected ? .controlAccentColor : nil
+            button.font = .systemFont(ofSize:13,weight:selected ? .semibold : .regular)
+            button.image = selected ? NSImage(systemSymbolName:"circle.fill",accessibilityDescription:"当前标签") : nil
+            button.imagePosition = .imageLeading
+            button.setAccessibilityLabel("\(selected ? "当前标签" : "切换到") \(button.title)")
+            button.setAccessibilityValue(selected ? "已选中" : "未选中")
             let close = NSButton(title: "×",target: self,action: #selector(closeTabButton(_:))); close.identifier = button.identifier; close.bezelStyle = .inline; close.setAccessibilityLabel("关闭 \(button.title)")
             tabStrip.addArrangedSubview(NSStackView(views: [button,close]))
-            let side = NSButton(title: button.title,target: self,action: #selector(selectTab(_:))); side.identifier = button.identifier; side.bezelStyle = .inline; sidebarStack.addArrangedSubview(side)
+            let side = NSButton(title: button.title,target: self,action: #selector(selectTab(_:))); side.identifier = button.identifier; side.bezelStyle = .inline; side.font = .systemFont(ofSize:13,weight:selected ? .semibold : .regular); side.image = button.image; side.imagePosition = .imageLeading; sidebarStack.addArrangedSubview(side)
         }
         sidebarStack.addArrangedSubview(NSTextField(labelWithString: "最近关闭（保留草稿）"))
         for item in model.metadata.values.filter({ !model.order.contains($0.id) }).sorted(by: { ($0.closedAt ?? 0) > ($1.closedAt ?? 0) }).prefix(20) {
@@ -246,7 +256,7 @@ import MeridianCore
         }
     }
     func textDidChange(_ notification: Notification) { message = nil; scheduleStatistics(); captureViewState(); refreshStatus() }
-    func textViewDidChangeSelection(_ notification: Notification) { captureViewState(); refreshStatus() }
+    func textViewDidChangeSelection(_ notification: Notification) { captureViewState(); if !bindingView { searchPanel.editorSelectionDidChange() }; refreshStatus() }
     @objc private func scrolled(_ note: Notification) { captureViewState(); ruler.needsDisplay = true }
     func windowDidResize(_ notification: Notification) { if let size = window?.contentView?.bounds.size { model.presentation.width = size.width; model.presentation.height = size.height }; captureViewState(); refresh() }
     func windowShouldClose(_ sender: NSWindow) -> Bool { endComposition(); captureViewState(); model.saves.flush(); return true }
@@ -292,7 +302,13 @@ import MeridianCore
             Task { do { _ = try await self.model.files.save(snapshot,to: url,expected: nil,replacingAllowed: true); self.message = "副本已导出；本机待保存状态仍保留。" } catch { self.message = "副本导出失败，请检查目标权限或编码。" }; self.refreshStatus() }
         }
     }
-    @objc func selectTab(_ sender: NSButton) { if let id = sender.identifier.flatMap({ UUID(uuidString:$0.rawValue) }) { switchTo(id) } }
+    @objc func selectTab(_ sender: NSButton) {
+        if let id = sender.identifier.flatMap({ UUID(uuidString:$0.rawValue) }) {
+            // The selected tab cannot toggle itself off; model state owns selection.
+            sender.state = model.active == id ? .on : .off
+            if model.active != id { switchTo(id) }
+        }
+    }
     @objc func closeTabButton(_ sender: NSButton) { if let id = sender.identifier.flatMap({ UUID(uuidString:$0.rawValue) }) { close(id) } }
     @objc func closeDocument(_ sender: Any?) { if let id = model.active { close(id) } }
     private func close(_ id: UUID) { endComposition(); captureViewState(); perform { try await self.model.close(id) } }

@@ -17,11 +17,12 @@ import MeridianCore
     private(set) var allTabs = false
     var onVisibility: (() -> Void)?
     var onNavigate: ((SearchResult) -> Void)?
-    private enum Row { case document(UUID); case match(SearchResult) }
+    private enum Row: Equatable { case document(UUID); case match(SearchResult) }
     private var rows: [Row] = []
     private var visibleTitles: [UUID:String] = [:]
     private var pendingNavigation: SearchResult?
     private var preparingReplacement = false
+    private var shownActive: UUID?
     lazy var search = WorkspaceSearch { [weak model] id in
         guard let model else { throw TextError.invalidRange }; return try await model.searchSnapshot(id)
     }
@@ -74,7 +75,21 @@ import MeridianCore
         let docs = allTabs ? model.searchDocuments : model.searchDocuments.filter { $0.id == model.active }
         search.update(query:queryField.stringValue,caseSensitive:caseButton.state == .on,documents:docs,active:model.active)
         if visibleTitles != model.titles { visibleTitles = model.titles; render() }
+        if shownActive != model.active {
+            shownActive = model.active; synchronizeSelection()
+        }
         updateHighlights()
+    }
+    func editorWillSwitchDocument() {
+        pendingNavigation = nil; editor.searchRanges = []
+    }
+    func editorSelectionDidChange() { if !bar.isHidden { synchronizeSelection() } }
+    private func synchronizeSelection() {
+        if let index = rows.firstIndex(where: { row in
+            guard case .match(let value) = row else { return false }
+            return value.hit.documentID == model.active && value.hit.revision == model.activeSession?.storage.revision && value.hit.range == editor.selectedRange()
+        }) { table.selectRowIndexes(IndexSet(integer:index),byExtendingSelection:false); table.scrollRowToVisible(index) }
+        else { table.deselectAll(nil) }
     }
     func controlTextDidChange(_ obj: Notification) { queryChanged() }
     @objc private func queryChanged() { refreshScope() }
@@ -90,13 +105,14 @@ import MeridianCore
         return false
     }
     private func render() {
-        let selected = table.selectedRow
+        let selected = rows.indices.contains(table.selectedRow) ? rows[table.selectedRow] : nil
         rows = []
         for doc in search.documents {
             rows.append(.document(doc.id)); rows += (search.batches[doc.id]?.results ?? []).map { .match($0) }
         }
         table.reloadData()
-        if rows.indices.contains(selected) { table.selectRowIndexes(IndexSet(integer:selected),byExtendingSelection:false) }
+        if let selected, let index = rows.firstIndex(of:selected) { table.selectRowIndexes(IndexSet(integer:index),byExtendingSelection:false) }
+        else { table.deselectAll(nil) }
         let count = search.results.count
         if search.query.isEmpty { summary.stringValue = "输入文字开始查找 · 支持跨行字面匹配" }
         else if !search.failed.isEmpty { summary.stringValue = "部分文稿读取失败，请重试；已显示 \(count) 处" }
@@ -172,7 +188,7 @@ import MeridianCore
         let range = result.hit.range, text = session.storage.nativeString as NSString
         guard range.location >= 0, NSMaxRange(range) <= text.length,
               text.range(of:search.query,options:search.caseSensitive ? [.literal] : [.literal,.caseInsensitive],range:range) == range else { refreshScope(); return }
-        editor.setSelectedRange(range); editor.scrollRangeToVisible(range); editor.showFindIndicator(for:range)
+        editor.setSelectedRange(range); editor.scrollRangeToVisible(range); editor.showFindIndicator(for:range); synchronizeSelection()
     }
     @objc private func toggleReplacement() {
         if allTabs { show(allTabs:false) }

@@ -248,3 +248,70 @@ extension WorkspaceTests {
         try await controller.model.prepareShutdown()
     }
 }
+
+extension WorkspaceTests {
+    @MainActor func testTabAndSearchNavigationKeepSelectionAndActiveIndicatorInSync() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S3-Navigation-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller = MainWindowController(); await controller.start(paths:WorkspacePaths(root:root)); controller.showWindow(nil)
+        defer { controller.close() }
+        let first = try XCTUnwrap(controller.model.activeSession)
+        controller.editor.insertText("A猫\n猫",replacementRange:NSRange(location:0,length:0))
+        try await Task.sleep(for:.milliseconds(20))
+        controller.editor.setSelectedRange(NSRange(location:1,length:1))
+        controller.newDocument(nil)
+        let deadline = Date().addingTimeInterval(5)
+        while controller.model.active == first.id && Date() < deadline { try await Task.sleep(for:.milliseconds(10)) }
+        let second = try XCTUnwrap(controller.model.activeSession)
+        controller.editor.insertText("BBBB猫",replacementRange:NSRange(location:0,length:0))
+        try await Task.sleep(for:.milliseconds(20))
+        controller.editor.setSelectedRange(NSRange(location:2,length:0))
+        func buttons(_ view: NSView) -> [NSButton] { (view as? NSButton).map { [$0] } ?? view.subviews.flatMap(buttons) }
+        for id in [first.id,second.id,second.id,first.id,second.id] {
+            let button = try XCTUnwrap(buttons(try XCTUnwrap(controller.window?.contentView)).first { $0.identifier?.rawValue == id.uuidString && $0.bezelStyle == .rounded })
+            button.performClick(nil)
+            let limit = Date().addingTimeInterval(2)
+            while controller.model.active != id && Date() < limit { try await Task.sleep(for:.milliseconds(10)) }
+            XCTAssertEqual(controller.editor.string,id == first.id ? "A猫\n猫" : "BBBB猫")
+            XCTAssertEqual(controller.editor.selectedRange(),id == first.id ? NSRange(location:1,length:1) : NSRange(location:2,length:0))
+            let active = buttons(try XCTUnwrap(controller.window?.contentView)).filter { $0.bezelStyle == .rounded && $0.state == .on }
+            XCTAssertEqual(active.count,1); XCTAssertEqual(active.first?.identifier?.rawValue,id.uuidString); XCTAssertNotNil(active.first?.image)
+        }
+        let panel = controller.searchPanel; panel.queryField.stringValue = "猫"; panel.show(allTabs:true)
+        try await waitForSearch(panel)
+        let result = try XCTUnwrap(panel.search.results.first { $0.hit.documentID == first.id })
+        func table(in view: NSView) -> NSTableView? { (view as? NSTableView) ?? view.subviews.compactMap { table(in:$0) }.first }
+        let list = try XCTUnwrap(table(in:panel.resultsView))
+        list.selectRowIndexes(IndexSet(integer:1),byExtendingSelection:false)
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(list.action),to:list.target,from:list))
+        let limit = Date().addingTimeInterval(2)
+        while controller.model.active != first.id && Date() < limit { try await Task.sleep(for:.milliseconds(10)) }
+        XCTAssertEqual(controller.editor.selectedRange(),result.hit.range)
+        XCTAssertEqual((controller.editor.string as NSString).substring(with:controller.editor.selectedRange()),"猫")
+        XCTAssertEqual(list.selectedRow,1)
+        controller.editor.setSelectedRange(NSRange(location:0,length:0))
+        XCTAssertEqual(list.selectedRow,-1)
+        try await controller.model.prepareShutdown()
+    }
+    @MainActor func testResultSelectionTracksMatchWhenEarlierDocumentAddsRows() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S3-ResultSelection-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller = MainWindowController(); await controller.start(paths:WorkspacePaths(root:root))
+        defer { controller.close() }
+        let first = try XCTUnwrap(controller.model.activeSession)
+        first.storage.replaceCharacters(in:NSRange(location:0,length:0),with:"A猫猫")
+        try await controller.model.newDocument()
+        let second = try XCTUnwrap(controller.model.activeSession)
+        second.storage.replaceCharacters(in:NSRange(location:0,length:0),with:"B猫")
+        let panel = controller.searchPanel; panel.queryField.stringValue = "猫"; panel.show(allTabs:true); try await waitForSearch(panel)
+        func table(in view: NSView) -> NSTableView? { (view as? NSTableView) ?? view.subviews.compactMap { table(in:$0) }.first }
+        let list = try XCTUnwrap(table(in:panel.resultsView))
+        let hit = try XCTUnwrap(panel.search.results.first { $0.hit.documentID == second.id })
+        panel.selectValidated(hit); XCTAssertEqual(list.selectedRow,4)
+        first.storage.replaceCharacters(in:NSRange(location:0,length:0),with:"猫")
+        try await waitForSearch(panel)
+        XCTAssertEqual(list.selectedRow,5)
+        XCTAssertEqual(controller.editor.selectedRange(),hit.hit.range)
+        try await controller.model.prepareShutdown()
+    }
+}
