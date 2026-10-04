@@ -315,3 +315,40 @@ extension WorkspaceTests {
         try await controller.model.prepareShutdown()
     }
 }
+
+extension WorkspaceTests {
+    @MainActor func testThreeTabsRemainPackedInOrderAcrossSelectionAndResize() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S3-TabPositions-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller = MainWindowController(); await controller.start(paths:WorkspacePaths(root:root))
+        try await controller.model.newDocument(); try await controller.model.newDocument()
+        controller.showWindow(nil); defer { controller.close() }
+        let order = controller.model.order
+        let content = try XCTUnwrap(controller.window?.contentView)
+        func buttons(_ view: NSView) -> [NSButton] { (view as? NSButton).map { [$0] } ?? view.subviews.flatMap(buttons) }
+        for width in [1240.0,800.0,1240.0] {
+            controller.window?.setContentSize(NSSize(width:width,height:800))
+            for id in order {
+                let button = try XCTUnwrap(buttons(content).first { $0.identifier?.rawValue == id.uuidString && $0.bezelStyle == .rounded })
+                button.performClick(nil)
+                let limit = Date().addingTimeInterval(2)
+                while controller.model.active != id && Date() < limit { try await Task.sleep(for:.milliseconds(10)) }
+                try await Task.sleep(for:.milliseconds(20))
+                content.layoutSubtreeIfNeeded()
+                let frames = try order.map { id -> NSRect in
+                    let button = try XCTUnwrap(buttons(content).first { $0.identifier?.rawValue == id.uuidString && $0.bezelStyle == .rounded })
+                    let group = try XCTUnwrap(button.superview)
+                    return group.convert(group.bounds,to:content)
+                }
+                XCTAssertEqual(controller.model.order,order)
+                XCTAssertLessThan(frames[0].minX,15)
+                for i in 1..<frames.count {
+                    XCTAssertGreaterThanOrEqual(frames[i].minX,frames[i-1].maxX)
+                    XCTAssertLessThanOrEqual(frames[i].minX-frames[i-1].maxX,12,"Tabs must not spread into separate gravity areas")
+                }
+                XCTAssertLessThan(frames[2].maxX,600)
+            }
+        }
+        try await controller.model.prepareShutdown()
+    }
+}

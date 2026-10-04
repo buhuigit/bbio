@@ -12,6 +12,7 @@ import MeridianCore
     private var ruler: LineNumberRuler!
     private let tabStrip = NavigationStackView()
     private let tabScroller = NSScrollView()
+    private var tabContentWidth: CGFloat = 0
     private let sidebarStack = NavigationStackView()
     private let sidebar = NSScrollView()
     private let inspector = NSStackView()
@@ -96,7 +97,7 @@ import MeridianCore
         textContainer.widthTracksTextView = true
     }
     private func configureContent() {
-        tabStrip.orientation = .horizontal; tabStrip.alignment = .centerY; tabStrip.spacing = 6; tabStrip.translatesAutoresizingMaskIntoConstraints = true
+        tabStrip.orientation = .horizontal; tabStrip.distribution = .fill; tabStrip.alignment = .centerY; tabStrip.spacing = 6; tabStrip.translatesAutoresizingMaskIntoConstraints = true
         tabScroller.contentView = NavigationClipView(); tabScroller.documentView = tabStrip; tabScroller.hasHorizontalScroller = true; tabScroller.drawsBackground = false
 
         tabScroller.heightAnchor.constraint(equalToConstant: 47).isActive = true
@@ -193,6 +194,7 @@ import MeridianCore
     private func rebuildNavigation() {
         for view in tabStrip.arrangedSubviews { tabStrip.removeArrangedSubview(view); view.removeFromSuperview() }
         for view in sidebarStack.arrangedSubviews { sidebarStack.removeArrangedSubview(view); view.removeFromSuperview() }
+        tabContentWidth = 0
         sidebarStack.addArrangedSubview(NSTextField(labelWithString: "打开的文稿"))
         for id in model.order {
             let button = NSButton(title: model.titles[id] ?? "未命名",target: self,action: #selector(selectTab(_:))); button.identifier = NSUserInterfaceItemIdentifier(id.uuidString)
@@ -206,9 +208,16 @@ import MeridianCore
             button.setAccessibilityLabel("\(selected ? "当前标签" : "切换到") \(button.title)")
             button.setAccessibilityValue(selected ? "已选中" : "未选中")
             let close = NSButton(title: "×",target: self,action: #selector(closeTabButton(_:))); close.identifier = button.identifier; close.bezelStyle = .inline; close.setAccessibilityLabel("关闭 \(button.title)")
-            tabStrip.addArrangedSubview(NSStackView(views: [button,close]))
+            let group = NSStackView(views:[button,close]); group.distribution = .fill; group.spacing = 4
+            // Give each tab its content width. Only the trailing spacer absorbs spare width.
+            let width = button.fittingSize.width + close.fittingSize.width + group.spacing
+            group.widthAnchor.constraint(equalToConstant:width).isActive = true
+            tabContentWidth += width + tabStrip.spacing
+            tabStrip.addArrangedSubview(group)
             let side = NSButton(title: button.title,target: self,action: #selector(selectTab(_:))); side.identifier = button.identifier; side.bezelStyle = .inline; side.font = .systemFont(ofSize:13,weight:selected ? .semibold : .regular); side.image = button.image; side.imagePosition = .imageLeading; sidebarStack.addArrangedSubview(side)
         }
+        let spacer = NSView(); spacer.widthAnchor.constraint(greaterThanOrEqualToConstant:0).isActive = true
+        spacer.setContentHuggingPriority(.defaultLow,for:.horizontal); tabStrip.addArrangedSubview(spacer)
         sidebarStack.addArrangedSubview(NSTextField(labelWithString: "最近关闭（保留草稿）"))
         for item in model.metadata.values.filter({ !model.order.contains($0.id) }).sorted(by: { ($0.closedAt ?? 0) > ($1.closedAt ?? 0) }).prefix(20) {
             let button = NSButton(title: model.titles[item.id] ?? item.title,target: self,action: #selector(reopenTab(_:))); button.identifier = NSUserInterfaceItemIdentifier(item.id.uuidString); button.bezelStyle = .inline; sidebarStack.addArrangedSubview(button)
@@ -217,7 +226,7 @@ import MeridianCore
     }
     private func sizeNavigationDocuments() {
         tabStrip.layoutSubtreeIfNeeded(); sidebarStack.layoutSubtreeIfNeeded()
-        tabStrip.setFrameSize(NSSize(width:max(tabScroller.contentSize.width,tabStrip.fittingSize.width),height:32))
+        tabStrip.setFrameSize(NSSize(width:max(tabScroller.contentSize.width,tabContentWidth),height:32))
         sidebarStack.setFrameSize(NSSize(width:sidebar.contentSize.width,height:max(1,sidebarStack.fittingSize.height)))
     }
     private func refreshStatus() {
