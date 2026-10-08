@@ -56,7 +56,15 @@ final class LanguageTests: XCTestCase, @unchecked Sendable {
         let values = ["", "中🙂", "00123", "=SUM(A1)", "x,y", "a\"b", "\r\n", "a;b", "\t"]
         for delimiter: UInt16 in [44,9,59] {
             for seed in 0..<80 {
-                let rows = (0..<3).map { row in (0..<5).map { col in values[(seed+row*5+col*3)%values.count] } }
+                var rows: [[String]] = []
+                for row in 0..<3 {
+                    var fields: [String] = []
+                    for column in 0..<5 {
+                        let index = (seed + row * 5 + column * 3) % values.count
+                        fields.append(values[index])
+                    }
+                    rows.append(fields)
+                }
                 let separator = String(UnicodeScalar(delimiter)!)
                 let source = rows.map { $0.map { "\""+$0.replacingOccurrences(of:"\"",with:"\"\"")+"\"" }.joined(separator:separator) }.joined(separator:seed%2 == 0 ? "\r\n" : "\n")
                 let snapshot = TextSnapshot(text:source), parsed = try CSVDocument.parse(snapshot,delimiter:delimiter)
