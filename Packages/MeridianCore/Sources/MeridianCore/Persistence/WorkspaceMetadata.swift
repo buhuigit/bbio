@@ -17,7 +17,27 @@ public struct WorkspacePresentation: Codable, Sendable {
     public var theme = "system"
     public var sidebar = true
     public var inspector = true
+    public var fontSize = 14.0
+    public var indentWidth = 4
+    public var defaultWrap = true
+    public var typesEnabled = true
+    public var backupBudgetMiB = 512
     public init() {}
+    private enum CodingKeys: String, CodingKey { case width,height,theme,sidebar,inspector,fontSize,indentWidth,defaultWrap,typesEnabled,backupBudgetMiB }
+    public init(from decoder: any Decoder) throws {
+        self.init()
+        let c = try decoder.container(keyedBy:CodingKeys.self)
+        width = try c.decodeIfPresent(Double.self,forKey:.width) ?? width
+        height = try c.decodeIfPresent(Double.self,forKey:.height) ?? height
+        theme = try c.decodeIfPresent(String.self,forKey:.theme) ?? theme
+        sidebar = try c.decodeIfPresent(Bool.self,forKey:.sidebar) ?? sidebar
+        inspector = try c.decodeIfPresent(Bool.self,forKey:.inspector) ?? inspector
+        fontSize = min(28,max(10,try c.decodeIfPresent(Double.self,forKey:.fontSize) ?? fontSize))
+        indentWidth = min(8,max(1,try c.decodeIfPresent(Int.self,forKey:.indentWidth) ?? indentWidth))
+        defaultWrap = try c.decodeIfPresent(Bool.self,forKey:.defaultWrap) ?? defaultWrap
+        typesEnabled = try c.decodeIfPresent(Bool.self,forKey:.typesEnabled) ?? typesEnabled
+        backupBudgetMiB = min(8192,max(64,try c.decodeIfPresent(Int.self,forKey:.backupBudgetMiB) ?? backupBudgetMiB))
+    }
 }
 extension WorkspaceStore {
     public func tabStates() throws -> [TabState] {
@@ -84,9 +104,9 @@ extension StoreWorker {
     public func tabStates() async throws -> [TabState] { try await use { try $0.tabStates() } }
     public func documents() async throws -> [DocumentMetadata] { try await use { try $0.documents() } }
     public func presentation() async throws -> WorkspacePresentation { try await use { try $0.presentation() } }
-    public func saveTabs(_ states: [TabState], active: UUID?, presentation: WorkspacePresentation) async throws { try await use { try $0.saveTabs(states, active: active, presentation: presentation) } }
-    public func rename(_ id: UUID, title: String) async throws { try await use { try $0.renameDocument(id, title: title) } }
-    public func activate(_ id: UUID) async throws { try await use { try $0.activate(id) } }
+    public func saveTabs(_ states: [TabState], active: UUID?, presentation: WorkspacePresentation) async throws { try await mutate { try $0.saveTabs(states, active: active, presentation: presentation) } }
+    public func rename(_ id: UUID, title: String) async throws { try await mutate { try $0.renameDocument(id, title: title) } }
+    public func activate(_ id: UUID) async throws { try await mutate { try $0.activate(id) } }
     public func fileBinding(_ id: UUID) async throws -> FileBinding? { try await use { try $0.fileBinding(id) } }
-    public func saveFileBinding(_ id: UUID, binding: FileBinding) async throws { try await use { try $0.saveFileBinding(id, binding: binding) } }
+    public func saveFileBinding(_ id: UUID, binding: FileBinding) async throws { try await mutate { try $0.saveFileBinding(id, binding: binding) } }
 }

@@ -84,7 +84,9 @@ import MeridianCore
             }
             parent.submenu=menu; root.addItem(parent)
         }
-        let app=NSMenuItem(); let appMenu=NSMenu(); appMenu.addItem(withTitle:"退出 Meridian",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q"); app.submenu=appMenu; root.addItem(app)
+        let app=NSMenuItem(); let appMenu=NSMenu()
+        let preferences=appMenu.addItem(withTitle:"设置与草稿整理…",action:#selector(MainWindowController.showWorkspacePanel(_:)),keyEquivalent:","); preferences.target=controller
+        appMenu.addItem(.separator()); appMenu.addItem(withTitle:"退出 Meridian",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q"); app.submenu=appMenu; root.addItem(app)
         group("文件",[("新建",#selector(MainWindowController.newDocument(_:)),"n"),("打开…",#selector(MainWindowController.openDocument(_:)),"o"),("保存原文件",#selector(MainWindowController.saveDocument(_:)),"s"),("另存为…",#selector(MainWindowController.saveAs(_:)),"S"),("关闭标签",#selector(MainWindowController.closeDocument(_:)),"w"),("重命名文稿…",#selector(MainWindowController.renameDocument(_:)),""),("导出副本…",#selector(MainWindowController.exportCopy(_:)),"")])
         let editParent=NSMenuItem(); editParent.title="编辑"; let edit=NSMenu(title:"编辑")
         for (label,selector,key) in [("撤销","undo:","z"),("重做","redo:","Z"),("剪切","cut:","x"),("复制","copy:","c"),("粘贴纯文本","paste:","v"),("全选","selectAll:","a")] { let item=edit.addItem(withTitle:label,action:Selector(selector),keyEquivalent:key); if key == "Z" { item.keyEquivalentModifierMask=[.command,.shift] } }
@@ -92,6 +94,10 @@ import MeridianCore
         group("搜索",[("当前文稿查找",#selector(MainWindowController.findCurrent(_:)),"f"),("全部打开标签查找",#selector(MainWindowController.findAllTabs(_:)),"F"),("下一处",#selector(MainWindowController.findNext(_:)),"g"),("上一处",#selector(MainWindowController.findPrevious(_:)),"G")])
         group("视图",[("显示/隐藏侧栏",#selector(MainWindowController.toggleSidebar(_:)),""),("显示/隐藏检查器",#selector(MainWindowController.toggleInspector(_:)),""),("自动折行",#selector(MainWindowController.toggleWrap(_:)),""),("主题…",#selector(MainWindowController.themeMenu(_:)),"")])
         group("标签",[("全部打开标签…",#selector(MainWindowController.allTabs(_:)),""),("保留的草稿…",#selector(MainWindowController.retainedMenu(_:)),""),("上一个标签",#selector(MainWindowController.previousTab(_:)),"{"),("下一个标签",#selector(MainWindowController.nextTab(_:)),"}"),("向左移动标签",#selector(MainWindowController.moveTabLeft(_:)),""),("向右移动标签",#selector(MainWindowController.moveTabRight(_:)),"")])
+        let drafts=NSMenuItem(); drafts.title="草稿"; let draftMenu=NSMenu(title:"草稿")
+        let trash=draftMenu.addItem(withTitle:"将当前草稿移到回收列表",action:#selector(MainWindowController.trashCurrent(_:)),keyEquivalent:""); trash.target=controller
+        let organize=draftMenu.addItem(withTitle:"保留草稿与回收列表…",action:#selector(MainWindowController.showWorkspacePanel(_:)),keyEquivalent:""); organize.target=controller
+        drafts.submenu=draftMenu; root.addItem(drafts)
         NSApp.mainMenu=root
     }
 }

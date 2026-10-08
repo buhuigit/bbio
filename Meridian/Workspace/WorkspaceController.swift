@@ -1,9 +1,11 @@
 import AppKit
 import MeridianCore
+import os
 
 @MainActor final class WorkspaceController {
     let worker = StoreWorker()
     let files = TextFileAccess()
+    private let signposter = OSSignposter(subsystem:"com.buhuigit.bbio",category:"Workspace")
     lazy var saves = SaveCoordinator(worker: worker)
     private(set) var metadata: [UUID: DocumentMetadata] = [:]
     private(set) var titles: [UUID: String] = [:]
@@ -27,12 +29,15 @@ import MeridianCore
     var totalUnitLimit = 52_428_800 // 100 MiB across opened documents
 
     func start(paths: WorkspacePaths) async throws {
+        let interval = signposter.beginInterval("Workspace startup")
+        defer { signposter.endInterval("Workspace startup",interval) }
         let recovery = try await worker.open(paths)
         opened = true
         metadata = Dictionary(uniqueKeysWithValues: recovery.documents.map { ($0.id,$0) })
         titles = metadata.mapValues(\.title); order = recovery.openTabs
         states = Dictionary(uniqueKeysWithValues: try await worker.tabStates().map { ($0.documentID,$0) })
         presentation = try await worker.presentation()
+        try await worker.configureBackupBudget(mebibytes:presentation.backupBudgetMiB)
         recoveryOnly = recovery.integrityFailure != nil || recovery.activeDocument?.isComplete == false
         saves.onStateChange = { [weak self] in self?.onChange?() }
         if let id = recovery.active ?? order.first { try await select(id) }
@@ -41,6 +46,8 @@ import MeridianCore
         armMaintenance(); onChange?()
     }
     func select(_ id: UUID) async throws {
+        let interval = signposter.beginInterval("Select document")
+        defer { signposter.endInterval("Select document",interval) }
         guard order.contains(id) else { return }
         try await loadSession(id)
         active = id; onChange?(); metadataChanged()
@@ -86,6 +93,8 @@ import MeridianCore
         let highest = titles.values.compactMap { $0.hasPrefix("未命名 ") ? Int($0.dropFirst(4)) : nil }.max() ?? 0
         let title = "未命名 \(highest + 1)", id = try await worker.createDocument(title: title)
         titles[id] = title; order.append(id); try await select(id)
+        activeSession?.tab.wrapEnabled = presentation.defaultWrap
+        onChange?()
         metadataChanged()
     }
     func imported(_ imported: ImportedText, title: String) async throws {
@@ -113,6 +122,7 @@ import MeridianCore
             try await worker.closeDocument(id, requiredRevision: session.storage.revision)
         } catch { saves.cancelClose(id); throw error }
         order.removeAll { $0 == id }; sessions.removeValue(forKey: id); states.removeValue(forKey: id)
+        try saves.forgetSavedDocument(id)
         if active == id { active = nil; if let next = order.first { try await select(next) } }
         metadata = Dictionary(uniqueKeysWithValues: try await worker.documents().map { ($0.id,$0) })
         metadataChanged(); onChange?()
@@ -124,6 +134,27 @@ import MeridianCore
         try await worker.activate(id)
         // Already registered sessions need to retain their scheduler identity.
         order.append(id); try await select(id); metadataChanged()
+    }
+    func trash(_ id: UUID) async throws {
+        guard !editingPaused, !recoveryOnly else { throw StoreFailure(.corruption,operation:"read only workspace") }
+        if order.contains(id) { try await close(id) }
+        try await worker.trashDocument(id)
+        metadata.removeValue(forKey:id); titles.removeValue(forKey:id)
+        onChange?(); onSearchChange?()
+    }
+    func restoreTrash(_ id: UUID) async throws {
+        guard !editingPaused, !recoveryOnly else { throw StoreFailure(.corruption,operation:"read only workspace") }
+        try await worker.restoreTrash(id)
+        metadata = Dictionary(uniqueKeysWithValues:try await worker.documents().map { ($0.id,$0) })
+        titles = metadata.mapValues(\.title)
+        try await reopen(id)
+    }
+    func updatePreferences(_ value: WorkspacePresentation) async throws {
+        guard !editingPaused, !recoveryOnly else { throw StoreFailure(.corruption,operation:"read only workspace") }
+        try await worker.saveTabs(order.map { sessions[$0]?.tab ?? states[$0] ?? TabState(documentID:$0) },active:active,presentation:value)
+        presentation = value
+        try await worker.configureBackupBudget(mebibytes:value.backupBudgetMiB)
+        onChange?()
     }
     func rename(_ id: UUID, title: String) async throws {
         guard !editingPaused, !recoveryOnly else { return }
@@ -174,6 +205,8 @@ import MeridianCore
         try await worker.saveTabs(values, active: active, presentation: presentation)
     }
     func prepareShutdown() async throws {
+        let interval = signposter.beginInterval("Flush and shutdown")
+        defer { signposter.endInterval("Flush and shutdown",interval) }
         metadataTimer?.cancel(); metadataTimer = nil; maintenanceTimer?.cancel(); maintenanceTimer = nil; maintenanceDeadline = nil; editingPaused = true
         if recoveryOnly { return } // Leave damaged/unclean source untouched.
         let versions = sessions.mapValues { $0.storage.revision }

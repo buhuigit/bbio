@@ -88,7 +88,9 @@ import MeridianCore
         guard let session = model.activeSession else { reset(); bar.isHidden = true; return }
         bar.isHidden = false
         let options = session.tab.languageOptions
-        let language = LanguageRegistry.resolve(filename:session.binding?.url.lastPathComponent,options:options)
+        let language = model.presentation.typesEnabled ? LanguageRegistry.resolve(filename:session.binding?.url.lastPathComponent,options:options) : .text
+        enabled.isEnabled = model.presentation.typesEnabled
+        typePicker.isEnabled = model.presentation.typesEnabled
         let changedDocument = bound != session.id
         if changedDocument { mode.selectedSegment = 0; releasePreview(); bound = session.id }
         if language != .markdown, webHost != nil { releasePreview() }
@@ -116,7 +118,7 @@ import MeridianCore
         pending?.cancel(); worker?.cancel(); formatTask?.cancel()
         result = nil; snapshot = nil; source = ""; detailRows = []; details.reloadData(); treeRoots = []; tree.reloadData(); table.reloadData()
         clearRendering(); formatButton.isEnabled = false; compactButton.isEnabled = false
-        notice.stringValue = language == .text ? (options.enabled ? "" : "类型模块已关闭，按普通文本编辑。") : "正在分析…"; notice.isHidden = notice.stringValue.isEmpty
+        notice.stringValue = language == .text ? (options.enabled && model.presentation.typesEnabled ? "" : "类型模块已关闭，按普通文本编辑。") : "正在分析…"; notice.isHidden = notice.stringValue.isEmpty
         if let host = webHost { host.webView.loadHTMLString("",baseURL:nil) }
         guard language != .text else { return }
         pending = Task { [weak self] in

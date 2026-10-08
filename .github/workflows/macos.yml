@@ -12,6 +12,12 @@ on:
       - 'scripts/**'
       - '.github/workflows/macos.yml'
   workflow_dispatch:
+    inputs:
+      benchmarks:
+        description: 'Record 20 Release core performance samples (not UI performance acceptance)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -40,8 +46,11 @@ jobs:
         run: bash scripts/test.sh native-s4
       - name: Isolated storage and search mechanism smoke
         run: bash scripts/probes.sh 1
-      - name: S1 isolated crash recovery smoke
-        run: bash scripts/reliability.sh 6
+      - name: Isolated crash recovery boundary smoke
+        run: bash scripts/reliability.sh 11
+      - name: Optional S5 Release core measurements
+        if: github.event_name == 'workflow_dispatch' && inputs.benchmarks
+        run: bash scripts/benchmark.sh
       - name: Build universal development app
         run: bash scripts/build.sh
       - name: Launch app without test library paths

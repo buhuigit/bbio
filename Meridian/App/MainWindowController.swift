@@ -25,6 +25,8 @@ import MeridianCore
     private let wrapButton = NSButton(checkboxWithTitle: "自动折行", target: nil, action: nil)
     private let placeholder = NSTextField(labelWithString: "没有打开的文稿 · ⌘N 新建，⌘O 打开文件")
     private var boundID: UUID?
+    private var workspacePanel: WorkspacePanel?
+    private var styledFontSize: [UUID: Double] = [:]
     private var bindingView = false
     var onRecoveryCreated: ((WorkspacePaths) -> Void)?
     private var operationBusy = false
@@ -171,24 +173,33 @@ import MeridianCore
         perform { try await self.model.select(id) }
     }
     private func refresh() {
-        let keys = model.order.map { "\($0):\(model.titles[$0] ?? "")" } + [model.active?.uuidString ?? ""]
+        let keys = model.order.map { "\($0):\(model.titles[$0] ?? "")" } + [model.active?.uuidString ?? ""] + model.metadata.values.filter(\.closed).sorted { $0.id.uuidString < $1.id.uuidString }.map { "closed:\($0.id):\($0.title)" }
         if keys != lastBuiltTabs { lastBuiltTabs = keys; rebuildNavigation() }
         let session = model.activeSession
         if boundID != session?.id {
             bindingView = true
             defer { bindingView = false }
             boundID = session?.id
+            if let session { styledFontSize.removeValue(forKey:session.id) }
             searchPanel.editorWillSwitchDocument()
             statistics = ""; lineStarts = [0]; ruler.lineStarts = [0]
             if let session {
                 layout.replace(session.content); editor.documentUndo = session.undo; editor.preferredNewline = session.preferredNewline
                 editor.setSelectedRange(session.selection)
-                editor.typingAttributes = [.font:NSFont.monospacedSystemFont(ofSize:14,weight:.regular),.foregroundColor:NSColor.textColor]
+                editor.typingAttributes = [.font:NSFont.monospacedSystemFont(ofSize:model.presentation.fontSize,weight:.regular),.foregroundColor:NSColor.textColor]
                 applyWrapping(session)
                 ruler.restore(anchor:session.tab.scrollAnchor,offset:session.tab.scrollOffset)
                 presenter = session.binding.map { BoundFilePresenter(url: $0.url,onChange: { [weak self] in self?.checkDiskChanges() }) }
                 scheduleStatistics(); window?.makeFirstResponder(editor)
             } else { layout.replace(emptyContent); editor.documentUndo = nil; statistics = ""; presenter = nil }
+        }
+        styledFontSize = styledFontSize.filter { model.sessions[$0.key] != nil }
+        editor.indentWidth = model.presentation.indentWidth
+        if let session, styledFontSize[session.id] != model.presentation.fontSize, !editor.hasMarkedText() {
+            let font = NSFont.monospacedSystemFont(ofSize:model.presentation.fontSize,weight:.regular)
+            session.storage.addAttribute(.font,value:font,range:NSRange(location:0,length:session.storage.length))
+            editor.font = font; editor.typingAttributes[.font] = font
+            styledFontSize[session.id] = model.presentation.fontSize
         }
         if presenter?.presentedItemURL != session?.binding?.url {
             presenter = session?.binding.map { BoundFilePresenter(url: $0.url,onChange: { [weak self] in self?.checkDiskChanges() }) }
@@ -376,7 +387,19 @@ import MeridianCore
     @objc func clearUndo(_ sender: Any?) { let alert = NSAlert(); alert.messageText="清除当前文稿撤销历史？"; alert.informativeText="正文和已保存草稿不受影响。此操作不可撤销。"; alert.addButton(withTitle:"清除"); alert.addButton(withTitle:"取消"); if alert.runModal() == .alertFirstButtonReturn { model.activeSession?.undo.removeAllActions() } }
     private func show(_ menu: NSMenu) { if let view=window?.contentView { menu.popUp(positioning:nil,at:NSPoint(x:20,y:view.bounds.maxY-20),in:view) } }
     @objc func allTabs(_ sender: Any?) { show(documentMenu(retained:false)) }
-    @objc func retainedMenu(_ sender: Any?) { show(documentMenu(retained:true)) }
+    @objc func retainedMenu(_ sender: Any?) { showWorkspacePanel(nil) }
+    @objc func showWorkspacePanel(_ sender: Any?) {
+        guard !editor.hasMarkedText() else { message = "请完成或取消输入法组词后再打开设置。"; refreshStatus(); return }
+        captureViewState()
+        if workspacePanel == nil { workspacePanel = WorkspacePanel(model:model,onPreferences:{ [weak self] in
+            guard let self else { return }; self.applyTheme(self.model.presentation.theme); self.refresh()
+        }) }
+        workspacePanel?.showWindow(nil); workspacePanel?.reload()
+    }
+    @objc func trashCurrent(_ sender: Any?) {
+        guard !editor.hasMarkedText(), let id=model.active else { return }
+        captureViewState(); perform { try await self.model.trash(id) }
+    }
     private func documentMenu(retained: Bool) -> NSMenu {
         let menu=NSMenu(); let ids = retained ? model.metadata.keys.filter({ !model.order.contains($0) }).sorted(by: { (model.titles[$0] ?? "") < (model.titles[$1] ?? "") }) : model.order
         for id in ids { let item=NSMenuItem(title:model.titles[id] ?? "未命名",action:#selector(selectFromMenu(_:)),keyEquivalent:""); item.representedObject=id; item.target=self; menu.addItem(item) }; return menu

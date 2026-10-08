@@ -513,3 +513,155 @@ extension WorkspaceTests {
         try await controller.model.prepareShutdown(); controller.close()
     }
 }
+
+private actor S5FailingWriter {
+    var failing = true
+    func allow() { failing=false }
+    func commit(_ batch:SaveBatch,worker:StoreWorker) async throws -> CommitACK {
+        if failing { throw StoreFailure(.full,operation:"isolated save failure") }
+        return try await worker.commit(batch)
+    }
+}
+extension WorkspaceTests {
+    @MainActor func testS5FailureThenTypingSwitchExportRetrySaveAsAndQuit() async throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S5-Failure-\(UUID())")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let model=WorkspaceController(), gate=S5FailingWriter(), worker=model.worker
+        model.saves=SaveCoordinator(clock:{ ProcessInfo.processInfo.systemUptime },writer:{ try await gate.commit($0,worker:worker) })
+        try await model.start(paths:.init(root:root))
+        let first=try XCTUnwrap(model.activeSession)
+        first.storage.replaceCharacters(in:NSRange(location:0,length:0),with:"失败后仍保留🙂")
+        do { try await model.close(first.id); XCTFail("failed save must keep tab") } catch { }
+        XCTAssertTrue(model.order.contains(first.id)); XCTAssertFalse(try XCTUnwrap(model.saves.scheduler.status(first.id)).isSaved)
+        first.storage.replaceCharacters(in:NSRange(location:first.storage.length,length:0),with:"\n继续输入")
+        let pending=model.saves.scheduler.pendingCount
+        try await model.newDocument()
+        let second=try XCTUnwrap(model.activeSession)
+        second.storage.replaceCharacters(in:NSRange(location:0,length:0),with:"第二标签")
+        try await model.select(first.id)
+        XCTAssertEqual(first.storage.string,"失败后仍保留🙂\n继续输入")
+        XCTAssertGreaterThan(model.saves.scheduler.pendingCount,pending)
+        let exported=root.appendingPathComponent("export.txt")
+        _ = try await model.files.save(model.snapshot(first),to:exported,expected:nil)
+        XCTAssertEqual(try String(contentsOf:exported,encoding:.utf8),first.storage.string)
+        do { try await model.prepareShutdown(); XCTFail("failed quit must not claim success") } catch { }
+        XCTAssertTrue(model.opened); XCTAssertGreaterThan(model.saves.scheduler.pendingCount,0)
+        model.resumeAfterCancelledQuit(); await gate.allow(); model.saves.retry()
+        let saved=root.appendingPathComponent("save-as.txt")
+        try await model.saveFile(first,to:saved,encoding:.utf8,bom:false,saveAs:true)
+        XCTAssertEqual(first.binding?.writtenRevision,first.storage.revision)
+        try await model.prepareShutdown()
+        let reopened=WorkspaceController(); try await reopened.start(paths:.init(root:root))
+        XCTAssertEqual(reopened.activeSession?.storage.string,first.storage.string)
+        try await reopened.select(second.id); XCTAssertEqual(reopened.activeSession?.storage.string,"第二标签")
+        try await reopened.prepareShutdown()
+    }
+    @MainActor func testS5PreferencesUseActualControlsAndRetainRevisionSelectionAndUndo() async throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S5-Preferences-\(UUID())")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller=MainWindowController(); await controller.start(paths:.init(root:root)); controller.showWindow(nil)
+        let session=try XCTUnwrap(controller.model.activeSession), editor=controller.editor
+        session.undo.groupsByEvent=false; session.undo.beginUndoGrouping()
+        editor.insertText("{\"x\":1}",replacementRange:NSRange(location:0,length:0)); session.undo.endUndoGrouping()
+        editor.setSelectedRange(NSRange(location:2,length:1)); controller.typePanel.choose(.json)
+        let revision=session.storage.revision
+        let panel=WorkspacePanel(model:controller.model,onPreferences:{ })
+        panel.showWindow(nil); panel.reload()
+        func descendants(_ view:NSView) -> [NSView] { [view]+view.subviews.flatMap(descendants) }
+        let views=descendants(try XCTUnwrap(panel.window?.contentView))
+        let popups=views.compactMap { $0 as? NSPopUpButton }
+        let font=try XCTUnwrap(popups.first { $0.itemTitles.contains("18") }); font.selectItem(withTitle:"18")
+        let indent=try XCTUnwrap(popups.first { $0.itemTitles == ["2","4","8"] }); indent.selectItem(withTitle:"2")
+        let types=try XCTUnwrap(views.compactMap { $0 as? NSButton }.first { $0.title == "启用类型功能" }); types.state = .off
+        let save=try XCTUnwrap(views.compactMap { $0 as? NSButton }.first { $0.title == "保存设置" }); save.performClick(nil)
+        for _ in 0..<100 { if controller.model.presentation.fontSize == 18 { break }; try await Task.sleep(for:.milliseconds(10)) }
+        XCTAssertEqual(controller.model.presentation.fontSize,18); XCTAssertEqual(controller.model.presentation.indentWidth,2)
+        XCTAssertFalse(controller.model.presentation.typesEnabled)
+        // Rebind through the production model callback, as the real panel does.
+        controller.model.onChange?()
+        XCTAssertEqual(editor.font?.pointSize,18); XCTAssertEqual(editor.indentWidth,2)
+        XCTAssertEqual(controller.typePanel.activeLanguage,.text)
+        XCTAssertEqual(editor.selectedRange(),NSRange(location:2,length:1)); XCTAssertEqual(session.storage.revision,revision)
+        session.undo.undo(); XCTAssertEqual(session.storage.string,"")
+        session.undo.redo(); XCTAssertEqual(session.storage.string,"{\"x\":1}")
+        try await controller.model.close(session.id)
+        XCTAssertNil(controller.model.saves.scheduler.status(session.id))
+        try await controller.model.reopen(session.id)
+        XCTAssertEqual(controller.model.activeSession?.storage.string,"{\"x\":1}"); XCTAssertEqual(editor.font?.pointSize,18)
+        try await controller.model.prepareShutdown(); panel.close(); controller.close()
+        let reopened=WorkspaceController(); try await reopened.start(paths:.init(root:root))
+        XCTAssertEqual(reopened.presentation.fontSize,18); XCTAssertFalse(reopened.presentation.typesEnabled)
+        try await reopened.prepareShutdown()
+    }
+    @MainActor func testS5TrashLoadedDraftRestoresTextAndFreshDefaultWrap() async throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S5-Trash-\(UUID())")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let model=WorkspaceController(); try await model.start(paths:.init(root:root))
+        let session=try XCTUnwrap(model.activeSession)
+        session.storage.replaceCharacters(in:NSRange(location:0,length:0),with:"回收可恢复\n🙂")
+        try await model.trash(session.id)
+        XCTAssertFalse(model.order.contains(session.id)); XCTAssertNil(model.metadata[session.id]); XCTAssertNil(model.saves.scheduler.status(session.id))
+        let page=try await model.worker.draftPage(.trash); XCTAssertEqual(page.entries.map(\.id),[session.id])
+        try await model.restoreTrash(session.id)
+        XCTAssertEqual(model.activeSession?.storage.string,"回收可恢复\n🙂")
+        var prefs=model.presentation; prefs.defaultWrap=false; try await model.updatePreferences(prefs)
+        try await model.newDocument(); XCTAssertFalse(try XCTUnwrap(model.activeSession).tab.wrapEnabled)
+        try await model.select(session.id); XCTAssertTrue(try XCTUnwrap(model.activeSession).tab.wrapEnabled)
+        try await model.prepareShutdown()
+    }
+}
+
+extension WorkspaceTests {
+    @MainActor func testS5NativeLongSessionRecordsGrowthAndRecovery() async throws {
+        let env=ProcessInfo.processInfo.environment
+        guard let duration=env["MERIDIAN_SOAK_SECONDS"].flatMap(Double.init), duration >= 30,
+              let output=env["MERIDIAN_SOAK_OUTPUT"] else { throw XCTSkip("opt-in real-time native soak; not replaced by simulated time") }
+        NSApp.windows.forEach { $0.orderOut(nil) }
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S5-Soak-\(UUID())")
+        defer { try? FileManager.default.removeItem(at:root) }
+        let controller=MainWindowController(); await controller.start(paths:.init(root:root))
+        let first=try XCTUnwrap(controller.model.activeSession)
+        first.undo.groupsByEvent=false
+        try await controller.model.newDocument(); let markdown=try XCTUnwrap(controller.model.activeSession)
+        controller.editor.insertText("# 长时间测试\n\n中文🙂与 **Markdown**。\n",replacementRange:NSRange(location:0,length:0)); controller.typePanel.choose(.markdown)
+        try await controller.model.select(first.id)
+        let started=Date(), start=ProcessInfo.processInfo.systemUptime
+        var steps=0, samples:[[String:Any]]=[]
+        let destination=URL(fileURLWithPath:output)
+        try FileManager.default.createDirectory(at:destination.deletingLastPathComponent(),withIntermediateDirectories:true)
+        func record(_ complete:Bool) async throws {
+            let usage=try await controller.model.worker.usage()
+            samples.append(["elapsed_seconds":ProcessInfo.processInfo.systemUptime-start,"steps":steps,"loaded_sessions":controller.model.sessions.count,"body_units":controller.model.sessions.values.reduce(0) { $0+$1.storage.length },"pending_bytes":controller.model.saves.scheduler.pendingBytes,"database_bytes":usage.databaseBytes,"wal_bytes":usage.walBytes,"backup_bytes":usage.backupBytes,"edit_count":usage.editCount,"receipt_count":usage.receiptCount])
+            let report:[String:Any]=["complete":complete,"started":started.ISO8601Format(),"requested_seconds":duration,"elapsed_seconds":ProcessInfo.processInfo.systemUptime-start,"scope":"real-time native controller/edit/save/tab/WebView soak in isolated hidden window; excludes human IME, VoiceOver, compositor latency and physical footprint", "samples":samples]
+            try JSONSerialization.data(withJSONObject:report,options:[.prettyPrinted,.sortedKeys]).write(to:destination,options:.atomic)
+        }
+        try await record(false)
+        while ProcessInfo.processInfo.systemUptime-start < duration {
+            if steps.isMultiple(of:60) {
+                try await controller.model.select(markdown.id); controller.typePanel.showPreview(2)
+                try await Task.sleep(for:.milliseconds(350))
+                controller.typePanel.showPreview(0); try await controller.model.select(first.id)
+            }
+            first.undo.beginUndoGrouping()
+            if first.storage.length > 4096 { controller.editor.insertText("",replacementRange:NSRange(location:0,length:first.storage.length)) }
+            controller.editor.insertText("中文🙂e\u{301}\n",replacementRange:NSRange(location:0,length:0))
+            first.undo.endUndoGrouping()
+            if steps.isMultiple(of:30) { first.undo.undo(); first.undo.redo() }
+            if steps.isMultiple(of:120) {
+                try await controller.model.close(markdown.id); try await controller.model.reopen(markdown.id); try await controller.model.select(first.id)
+            }
+            if steps.isMultiple(of:60) { try await record(false) }
+            steps+=1; try await Task.sleep(for:.seconds(1))
+        }
+        let expected=controller.model.snapshot(first)
+        try await controller.model.saves.ensureDurable([first.id:first.storage.revision])
+        try await record(false)
+        try await controller.model.prepareShutdown(); controller.close()
+        let reopened=WorkspaceController(); try await reopened.start(paths:.init(root:root)); try await reopened.select(first.id)
+        XCTAssertEqual(reopened.activeSession?.storage.string,expected.text)
+        try await reopened.prepareShutdown()
+        var report=try XCTUnwrap(JSONSerialization.jsonObject(with:Data(contentsOf:destination)) as? [String:Any])
+        report["complete"]=true; report["recovery_matches"]=true
+        try JSONSerialization.data(withJSONObject:report,options:[.prettyPrinted,.sortedKeys]).write(to:destination,options:.atomic)
+    }
+}

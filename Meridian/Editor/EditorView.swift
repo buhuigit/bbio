@@ -28,6 +28,7 @@ final class EditorView: NSTextView {
     var enforcesProbeLimits = true
     var acceptsEdit: ((NSRange, String) -> Bool)?
     var preferredNewline = "\n"
+    var indentWidth = 4
     var onDropFiles: (([URL]) -> Void)?
     var onRejectedEdit: ((String) -> Void)?
     static let maximumDocumentUnits = 10_485_760 // 20 MiB UTF-16
@@ -55,7 +56,7 @@ final class EditorView: NSTextView {
     override func insertNewline(_ sender: Any?) { insertText(preferredNewline, replacementRange: selectedRange()) }
     override func insertTab(_ sender: Any?) {
         let range = selectedRange()
-        if range.length == 0 { insertText("    ", replacementRange: range) } else { indent(remove: false) }
+        if range.length == 0 { insertText(String(repeating:" ",count:indentWidth), replacementRange: range) } else { indent(remove: false) }
     }
     override func insertBacktab(_ sender: Any?) { indent(remove: true) }
     func indent(remove: Bool) {
@@ -68,9 +69,9 @@ final class EditorView: NSTextView {
             var length = 0
             if remove {
                 if fragment.character(at: position) == 9 { length = 1 }
-                else { while length < 4 && position + length < fragment.length && fragment.character(at: position + length) == 32 { length += 1 } }
+                else { while length < indentWidth && position + length < fragment.length && fragment.character(at: position + length) == 32 { length += 1 } }
             }
-            edits.append((NSRange(location: position, length: length), remove ? "" : "    "))
+            edits.append((NSRange(location: position, length: length), remove ? "" : String(repeating:" ",count:indentWidth)))
             position = NSMaxRange(line)
         }
         // One atomic replacement and undo group; a later rejected line cannot

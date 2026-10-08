@@ -1,0 +1,1121 @@
+{
+  "initial_seed": "20261008",
+  "passed": true,
+  "phases": [
+    "write-before-commit",
+    "write-after-ack",
+    "compact-before-commit",
+    "compact-after-commit",
+    "backup-during-copy",
+    "backup-after-publish",
+    "close-before-commit",
+    "close-after-commit",
+    "format-before-commit",
+    "format-after-commit",
+    "file-replaced-before-binding-ack"
+  ],
+  "results": [
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-after-commit",
+      "restored_revision": 10,
+      "round": 0,
+      "seconds": 0.1847440004348755,
+      "seed": "17471621701174565809",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "file-replaced-before-binding-ack",
+      "restored_revision": 10,
+      "round": 1,
+      "seconds": 0.22003793716430664,
+      "seed": "11174572193766059628",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 11,
+      "backup_restore_matches": true,
+      "phase": "write-after-ack",
+      "restored_revision": 11,
+      "round": 2,
+      "seconds": 0.17655205726623535,
+      "seed": "16901582113085406795",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-before-commit",
+      "restored_revision": 10,
+      "round": 3,
+      "seconds": 0.17117202281951904,
+      "seed": "3486021135144429950",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-before-commit",
+      "restored_revision": 10,
+      "round": 4,
+      "seconds": 0.16868102550506592,
+      "seed": "5280672228839902837",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-during-copy",
+      "restored_revision": 10,
+      "round": 5,
+      "seconds": 1.342202067375183,
+      "seed": "14551902562269910752",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "write-before-commit",
+      "restored_revision": 10,
+      "round": 6,
+      "seconds": 0.1816859245300293,
+      "seed": "16248984657518093999",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-after-publish",
+      "restored_revision": 10,
+      "round": 7,
+      "seconds": 1.8190579414367676,
+      "seed": "11886811816282316562",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-after-commit",
+      "restored_revision": 10,
+      "round": 8,
+      "seconds": 0.1744309663772583,
+      "seed": "4377057986860295545",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-after-commit",
+      "restored_revision": 10,
+      "round": 9,
+      "seconds": 0.19299602508544922,
+      "seed": "11079556328105582228",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-before-commit",
+      "restored_revision": 10,
+      "round": 10,
+      "seconds": 0.1720958948135376,
+      "seed": "16583925297575775571",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-after-commit",
+      "restored_revision": 10,
+      "round": 11,
+      "seconds": 0.1701599359512329,
+      "seed": "11988491218303154480",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-before-commit",
+      "restored_revision": 10,
+      "round": 12,
+      "seconds": 0.18063890933990479,
+      "seed": "4091055887331925695",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 11,
+      "backup_restore_matches": true,
+      "phase": "write-after-ack",
+      "restored_revision": 11,
+      "round": 13,
+      "seconds": 0.17731595039367676,
+      "seed": "14732387425768647138",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-after-publish",
+      "restored_revision": 10,
+      "round": 14,
+      "seconds": 1.7689439058303833,
+      "seed": "5481633032118139913",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-before-commit",
+      "restored_revision": 10,
+      "round": 15,
+      "seconds": 0.16505002975463867,
+      "seed": "17769333747714573796",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-before-commit",
+      "restored_revision": 10,
+      "round": 16,
+      "seconds": 0.19095993041992188,
+      "seed": "16058672061123061347",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-after-commit",
+      "restored_revision": 10,
+      "round": 17,
+      "seconds": 0.18682503700256348,
+      "seed": "15643841316610907574",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-after-commit",
+      "restored_revision": 10,
+      "round": 18,
+      "seconds": 0.17836499214172363,
+      "seed": "3032563332488102989",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-during-copy",
+      "restored_revision": 10,
+      "round": 19,
+      "seconds": 1.3951470851898193,
+      "seed": "7826957925319931352",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "write-before-commit",
+      "restored_revision": 10,
+      "round": 20,
+      "seconds": 0.18166601657867432,
+      "seed": "17066606678605914183",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "file-replaced-before-binding-ack",
+      "restored_revision": 10,
+      "round": 21,
+      "seconds": 0.22875702381134033,
+      "seed": "11695022291517155018",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-after-commit",
+      "restored_revision": 10,
+      "round": 22,
+      "seconds": 0.17384493350982666,
+      "seed": "1946034304630367091",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-during-copy",
+      "restored_revision": 10,
+      "round": 23,
+      "seconds": 1.4168959856033325,
+      "seed": "11727134875263977862",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-before-commit",
+      "restored_revision": 10,
+      "round": 24,
+      "seconds": 0.20335900783538818,
+      "seed": "3531210577065011165",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-before-commit",
+      "restored_revision": 10,
+      "round": 25,
+      "seconds": 0.18149101734161377,
+      "seed": "3908262912608364072",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-after-commit",
+      "restored_revision": 10,
+      "round": 26,
+      "seconds": 0.18515300750732422,
+      "seed": "5675327975128026711",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "file-replaced-before-binding-ack",
+      "restored_revision": 10,
+      "round": 27,
+      "seconds": 0.21872401237487793,
+      "seed": "14586987687557132186",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-before-commit",
+      "restored_revision": 10,
+      "round": 28,
+      "seconds": 0.19081199169158936,
+      "seed": "17273661046408545633",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "write-before-commit",
+      "restored_revision": 10,
+      "round": 29,
+      "seconds": 0.2007579803466797,
+      "seed": "9877699373512233564",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-after-commit",
+      "restored_revision": 10,
+      "round": 30,
+      "seconds": 0.2194429636001587,
+      "seed": "410234784386113403",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 11,
+      "backup_restore_matches": true,
+      "phase": "write-after-ack",
+      "restored_revision": 11,
+      "round": 31,
+      "seconds": 0.21655404567718506,
+      "seed": "7358615116818861806",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-after-publish",
+      "restored_revision": 10,
+      "round": 32,
+      "seconds": 2.0361409187316895,
+      "seed": "17838330675597407013",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-after-commit",
+      "restored_revision": 10,
+      "round": 33,
+      "seconds": 0.18165600299835205,
+      "seed": "10974739910413700202",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-after-commit",
+      "restored_revision": 10,
+      "round": 34,
+      "seconds": 0.17048203945159912,
+      "seed": "16596057104226190833",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-before-commit",
+      "restored_revision": 10,
+      "round": 35,
+      "seconds": 0.19532108306884766,
+      "seed": "744542535138941868",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 11,
+      "backup_restore_matches": true,
+      "phase": "write-after-ack",
+      "restored_revision": 11,
+      "round": 36,
+      "seconds": 0.19225096702575684,
+      "seed": "9884186886793245323",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "write-before-commit",
+      "restored_revision": 10,
+      "round": 37,
+      "seconds": 0.16640198230743408,
+      "seed": "9391573890024265918",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-during-copy",
+      "restored_revision": 10,
+      "round": 38,
+      "seconds": 1.60576593875885,
+      "seed": "13680796420970110133",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-before-commit",
+      "restored_revision": 10,
+      "round": 39,
+      "seconds": 0.1938469409942627,
+      "seed": "3351432200362137632",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-after-commit",
+      "restored_revision": 10,
+      "round": 40,
+      "seconds": 0.19005298614501953,
+      "seed": "2008147151914770159",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-before-commit",
+      "restored_revision": 10,
+      "round": 41,
+      "seconds": 0.2779620885848999,
+      "seed": "7781263669379334738",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-after-publish",
+      "restored_revision": 10,
+      "round": 42,
+      "seconds": 1.722127914428711,
+      "seed": "3573230610000549817",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "file-replaced-before-binding-ack",
+      "restored_revision": 10,
+      "round": 43,
+      "seconds": 0.2775310277938843,
+      "seed": "16589424315018900436",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "file-replaced-before-binding-ack",
+      "restored_revision": 10,
+      "round": 44,
+      "seconds": 0.2579280138015747,
+      "seed": "8347173020250081861",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-after-commit",
+      "restored_revision": 10,
+      "round": 45,
+      "seconds": 0.22385191917419434,
+      "seed": "15025954007133293168",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-before-commit",
+      "restored_revision": 10,
+      "round": 46,
+      "seconds": 0.2705209255218506,
+      "seed": "3527878435058902783",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "write-before-commit",
+      "restored_revision": 10,
+      "round": 47,
+      "seconds": 0.181304931640625,
+      "seed": "12921942754988596514",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-after-publish",
+      "restored_revision": 10,
+      "round": 48,
+      "seconds": 1.7385529279708862,
+      "seed": "16557734856787066441",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-before-commit",
+      "restored_revision": 10,
+      "round": 49,
+      "seconds": 0.17250299453735352,
+      "seed": "4674360199860054820",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-during-copy",
+      "restored_revision": 10,
+      "round": 50,
+      "seconds": 1.2673450708389282,
+      "seed": "10769438414097396387",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-before-commit",
+      "restored_revision": 10,
+      "round": 51,
+      "seconds": 0.17275798320770264,
+      "seed": "16641554160035874038",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 11,
+      "backup_restore_matches": true,
+      "phase": "write-after-ack",
+      "restored_revision": 11,
+      "round": 52,
+      "seconds": 0.1664520502090454,
+      "seed": "11349151992512129677",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-after-commit",
+      "restored_revision": 10,
+      "round": 53,
+      "seconds": 0.17183494567871094,
+      "seed": "11729374989536587544",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-after-commit",
+      "restored_revision": 10,
+      "round": 54,
+      "seconds": 0.1734600067138672,
+      "seed": "16847145050131361927",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-after-commit",
+      "restored_revision": 10,
+      "round": 55,
+      "seconds": 0.18979501724243164,
+      "seed": "14743451943603082868",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 11,
+      "backup_restore_matches": true,
+      "phase": "write-after-ack",
+      "restored_revision": 11,
+      "round": 56,
+      "seconds": 0.17715990543365479,
+      "seed": "14865322455416700851",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-during-copy",
+      "restored_revision": 10,
+      "round": 57,
+      "seconds": 1.349281907081604,
+      "seed": "5618638755690725574",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-after-commit",
+      "restored_revision": 10,
+      "round": 58,
+      "seconds": 0.16360700130462646,
+      "seed": "1444622862693637661",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-before-commit",
+      "restored_revision": 10,
+      "round": 59,
+      "seconds": 0.16697096824645996,
+      "seed": "9142488725308387176",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-before-commit",
+      "restored_revision": 10,
+      "round": 60,
+      "seconds": 0.1648859977722168,
+      "seed": "17058777129616764567",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-before-commit",
+      "restored_revision": 10,
+      "round": 61,
+      "seconds": 0.17747902870178223,
+      "seed": "8839980811195505370",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-after-commit",
+      "restored_revision": 10,
+      "round": 62,
+      "seconds": 0.17688298225402832,
+      "seed": "8009665125174288289",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-after-publish",
+      "restored_revision": 10,
+      "round": 63,
+      "seconds": 1.9720369577407837,
+      "seed": "16856899387794124700",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "write-before-commit",
+      "restored_revision": 10,
+      "round": 64,
+      "seconds": 0.18464303016662598,
+      "seed": "10826495770780697531",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "file-replaced-before-binding-ack",
+      "restored_revision": 10,
+      "round": 65,
+      "seconds": 0.24088704586029053,
+      "seed": "9779790984462462510",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-after-commit",
+      "restored_revision": 10,
+      "round": 66,
+      "seconds": 0.18940305709838867,
+      "seed": "11966575660163059879",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-during-copy",
+      "restored_revision": 10,
+      "round": 67,
+      "seconds": 2.074447989463806,
+      "seed": "1300562880253659050",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 11,
+      "backup_restore_matches": true,
+      "phase": "write-after-ack",
+      "restored_revision": 11,
+      "round": 68,
+      "seconds": 0.30087804794311523,
+      "seed": "4055352134905638961",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-after-commit",
+      "restored_revision": 10,
+      "round": 69,
+      "seconds": 0.2910170555114746,
+      "seed": "14954002486256027884",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "file-replaced-before-binding-ack",
+      "restored_revision": 10,
+      "round": 70,
+      "seconds": 0.3930550813674927,
+      "seed": "16657456012216919755",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-before-commit",
+      "restored_revision": 10,
+      "round": 71,
+      "seconds": 0.21860408782958984,
+      "seed": "2713865085295085566",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-after-publish",
+      "restored_revision": 10,
+      "round": 72,
+      "seconds": 2.0992449522018433,
+      "seed": "16137446173570378485",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-before-commit",
+      "restored_revision": 10,
+      "round": 73,
+      "seconds": 0.15745794773101807,
+      "seed": "11013353995803924832",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "write-before-commit",
+      "restored_revision": 10,
+      "round": 74,
+      "seconds": 0.2525550127029419,
+      "seed": "17092434535042914095",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-before-commit",
+      "restored_revision": 10,
+      "round": 75,
+      "seconds": 0.19080698490142822,
+      "seed": "4038255901828244882",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-after-commit",
+      "restored_revision": 10,
+      "round": 76,
+      "seconds": 0.18007206916809082,
+      "seed": "4857519623733856761",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 11,
+      "backup_restore_matches": true,
+      "phase": "write-after-ack",
+      "restored_revision": 11,
+      "round": 77,
+      "seconds": 0.19408106803894043,
+      "seed": "12691167734392518094",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-after-commit",
+      "restored_revision": 10,
+      "round": 78,
+      "seconds": 0.22451496124267578,
+      "seed": "17782130042603333765",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-before-commit",
+      "restored_revision": 10,
+      "round": 79,
+      "seconds": 0.2553830146789551,
+      "seed": "8661051752876399536",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-before-commit",
+      "restored_revision": 10,
+      "round": 80,
+      "seconds": 0.20271003246307373,
+      "seed": "14463253069130002239",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-before-commit",
+      "restored_revision": 10,
+      "round": 81,
+      "seconds": 0.1935899257659912,
+      "seed": "3006667985034170466",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-after-publish",
+      "restored_revision": 10,
+      "round": 82,
+      "seconds": 1.7637540102005005,
+      "seed": "17508060120152555657",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "write-before-commit",
+      "restored_revision": 10,
+      "round": 83,
+      "seconds": 0.17008399963378906,
+      "seed": "13005293554532339812",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "file-replaced-before-binding-ack",
+      "restored_revision": 10,
+      "round": 84,
+      "seconds": 0.215798020362854,
+      "seed": "15386916221462560483",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-during-copy",
+      "restored_revision": 10,
+      "round": 85,
+      "seconds": 1.2952380180358887,
+      "seed": "9042709898180340790",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-after-commit",
+      "restored_revision": 10,
+      "round": 86,
+      "seconds": 0.22197794914245605,
+      "seed": "14157060760880845005",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-after-commit",
+      "restored_revision": 10,
+      "round": 87,
+      "seconds": 0.1721130609512329,
+      "seed": "16813310619928471640",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-during-copy",
+      "restored_revision": 10,
+      "round": 88,
+      "seconds": 1.4200129508972168,
+      "seed": "10347080712350841625",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-before-commit",
+      "restored_revision": 10,
+      "round": 89,
+      "seconds": 0.1966310739517212,
+      "seed": "3288900206385548212",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "file-replaced-before-binding-ack",
+      "restored_revision": 10,
+      "round": 90,
+      "seconds": 0.23334109783172607,
+      "seed": "15026031424020585459",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-before-commit",
+      "restored_revision": 10,
+      "round": 91,
+      "seconds": 0.1860790252685547,
+      "seed": "7278255017425991686",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-before-commit",
+      "restored_revision": 10,
+      "round": 92,
+      "seconds": 0.19226205348968506,
+      "seed": "5884329673069073501",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-after-publish",
+      "restored_revision": 10,
+      "round": 93,
+      "seconds": 1.973842978477478,
+      "seed": "1805802700183877800",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-after-commit",
+      "restored_revision": 10,
+      "round": 94,
+      "seconds": 0.17818903923034668,
+      "seed": "12241045537890586327",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 11,
+      "backup_restore_matches": true,
+      "phase": "write-after-ack",
+      "restored_revision": 11,
+      "round": 95,
+      "seconds": 0.17656803131103516,
+      "seed": "17289397589880997402",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-after-commit",
+      "restored_revision": 10,
+      "round": 96,
+      "seconds": 0.195093035697937,
+      "seed": "16575626442963122657",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "write-before-commit",
+      "restored_revision": 10,
+      "round": 97,
+      "seconds": 0.18264997005462646,
+      "seed": "7545856954792381660",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-after-commit",
+      "restored_revision": 10,
+      "round": 98,
+      "seconds": 0.1819911003112793,
+      "seed": "12910564675893094395",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "file-replaced-before-binding-ack",
+      "restored_revision": 10,
+      "round": 99,
+      "seconds": 0.24793899059295654,
+      "seed": "7372749895476264184",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-after-publish",
+      "restored_revision": 10,
+      "round": 100,
+      "seconds": 1.7864140272140503,
+      "seed": "13212872346097828071",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-before-commit",
+      "restored_revision": 10,
+      "round": 101,
+      "seconds": 0.18500196933746338,
+      "seed": "15920599445838660330",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "backup-during-copy",
+      "restored_revision": 10,
+      "round": 102,
+      "seconds": 1.2953360080718994,
+      "seed": "9913969871065487985",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-before-commit",
+      "restored_revision": 10,
+      "round": 103,
+      "seconds": 0.1624070405960083,
+      "seed": "13821777406333924908",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "close-after-commit",
+      "restored_revision": 10,
+      "round": 104,
+      "seconds": 0.17418301105499268,
+      "seed": "8501837618416999179",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "write-before-commit",
+      "restored_revision": 10,
+      "round": 105,
+      "seconds": 0.18108701705932617,
+      "seed": "13579527682162751294",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-before-commit",
+      "restored_revision": 10,
+      "round": 106,
+      "seconds": 0.16913509368896484,
+      "seed": "15689695941406013749",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "compact-after-commit",
+      "restored_revision": 10,
+      "round": 107,
+      "seconds": 0.18287205696105957,
+      "seed": "7555430760989481632",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 11,
+      "backup_restore_matches": true,
+      "phase": "write-after-ack",
+      "restored_revision": 11,
+      "round": 108,
+      "seconds": 0.1792200803756714,
+      "seed": "17228783316298813295",
+      "signal": 9
+    },
+    {
+      "acknowledged_revision": 10,
+      "backup_restore_matches": true,
+      "phase": "format-after-commit",
+      "restored_revision": 10,
+      "round": 109,
+      "seconds": 0.17821800708770752,
+      "seed": "490308706403158226",
+      "signal": 9
+    }
+  ],
+  "rounds": 110,
+  "sqlite_scope": "system SQLite, WAL FULL/fullfsync; owned subprocess SIGKILL, not physical power loss"
+}

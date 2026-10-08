@@ -1,8 +1,10 @@
 import Foundation
+import os
 
 public struct SaveBatch: Sendable, Equatable {
     public let id: UUID
     public let edits: [EditOperation]
+    public init(id: UUID = UUID(), edits: [EditOperation]) { self.id=id; self.edits=edits }
     public var revisions: [DocumentID: Int64] {
         edits.reduce(into: [:]) { $0[$1.documentID] = max($0[$1.documentID] ?? 0, $1.revision) }
     }
@@ -104,6 +106,10 @@ public struct SaveScheduler: Sendable {
     /// S2 can close metadata only after readyToClose becomes true. Edits then stop.
     public mutating func requestClose(_ id: DocumentID) { if current[id] != nil { closing.insert(id) } }
     public mutating func cancelClose(_ id: DocumentID) { closing.remove(id) }
+    public mutating func forgetSavedDocument(_ id: DocumentID) throws {
+        guard status(id)?.isSaved == true, !entries.contains(where:{ $0.edit.documentID == id }), inFlight?.revisions[id] == nil else { throw StoreFailure(.revisionConflict,operation:"forget pending document") }
+        current.removeValue(forKey:id); persisted.removeValue(forKey:id); closing.remove(id)
+    }
     public func readyToClose(_ id: DocumentID) -> Bool { closing.contains(id) && status(id)?.isSaved == true }
     public func allSaved() -> Bool { !hasPending && inFlight == nil && current == persisted }
 }
@@ -115,9 +121,11 @@ public final class StoreWorker: Sendable {
         var store: WorkspaceStore?
         var changedSinceBackup = false
         var lastBackupTime = Date().timeIntervalSince1970
+        var backupBudgetBytes: Int64 = 512 * 1024 * 1024
     }
     private let state = State()
     private let queue = DispatchQueue(label: "Meridian.WorkspaceStore", qos: .utility)
+    private static let signposter = OSSignposter(subsystem:"com.buhuigit.bbio",category:"Persistence")
     public init() {}
     public func open(_ paths: WorkspacePaths) async throws -> WorkspaceRecovery {
         try await submit { state in
@@ -128,7 +136,7 @@ public final class StoreWorker: Sendable {
             } else { state.lastBackupTime = 0 }
             // Conservatively treat retained content as changed after a restart;
             // it is safe to take an extra idle backup, never skip an overdue one.
-            state.changedSinceBackup = !store.recovery.documents.isEmpty
+            state.changedSinceBackup = true
             state.store = store
             return store.recovery
         }
@@ -147,6 +155,12 @@ public final class StoreWorker: Sendable {
             return try operation(store)
         }
     }
+    func mutate<T: Sendable>(_ operation: @escaping @Sendable (WorkspaceStore) throws -> T) async throws -> T {
+        try await submit { state in
+            guard let store = state.store else { throw StoreFailure(.invalidData,operation:"worker not open") }
+            let result = try operation(store); state.changedSinceBackup = true; return result
+        }
+    }
     public func createDocument(id: UUID = UUID(), title: String = "未命名", codeUnits: [UInt16] = []) async throws -> UUID {
         try await submit { state in
             guard let store = state.store else { throw StoreFailure(.invalidData, operation: "worker not open") }
@@ -158,13 +172,15 @@ public final class StoreWorker: Sendable {
     public func commit(_ batch: SaveBatch) async throws -> CommitACK {
         try await submit { state in
             guard let store = state.store else { throw StoreFailure(.invalidData, operation: "worker not open") }
+            let interval = Self.signposter.beginInterval("Commit edits")
+            defer { Self.signposter.endInterval("Commit edits",interval) }
             let ack = try store.commit(batch.edits, batchID: batch.id)
             state.changedSinceBackup = true
             return ack
         }
     }
     public func restore(_ id: UUID) async throws -> RestoredDocument { try await use { try $0.restore(id) } }
-    public func closeDocument(_ id: UUID, requiredRevision: Int64) async throws { try await use { try $0.closeDocument(id, requiredRevision: requiredRevision) } }
+    public func closeDocument(_ id: UUID, requiredRevision: Int64) async throws { try await mutate { try $0.closeDocument(id, requiredRevision: requiredRevision) } }
     public func shutdown(requiredRevisions: [UUID: Int64]) async throws {
         try await submit { state in
             guard let store = state.store else { throw StoreFailure(.invalidData, operation: "worker not open") }
@@ -178,7 +194,7 @@ public final class StoreWorker: Sendable {
             guard let store = state.store else { throw StoreFailure(.invalidData, operation: "worker not open") }
             if let candidate = try store.maintenanceCandidates().first(where: { $0.shouldCompact(at: time) }) { try store.compact(candidate.documentID) }
             else if state.changedSinceBackup && time - state.lastBackupTime >= 1800 {
-                _ = try store.backup(); state.changedSinceBackup = false; state.lastBackupTime = time
+                _ = try store.backup(budgetBytes:state.backupBudgetBytes); state.changedSinceBackup = false; state.lastBackupTime = time
             }
             return try store.checkpoint(truncateWhenIdle: truncateWhenIdle)
         }
@@ -195,7 +211,18 @@ public final class StoreWorker: Sendable {
             return delays.min()
         }
     }
-    public func backup() async throws -> URL { try await use { try $0.backup() } }
+    public func configureBackupBudget(mebibytes: Int) async throws {
+        guard (64...8192).contains(mebibytes) else { throw StoreFailure(.invalidData,operation:"backup budget") }
+        try await submit { $0.backupBudgetBytes = Int64(mebibytes) * 1024 * 1024 }
+    }
+    public func backup() async throws -> URL {
+        try await submit { state in
+            guard let store = state.store else { throw StoreFailure(.invalidData,operation:"worker not open") }
+            let result = try store.backup(budgetBytes:state.backupBudgetBytes)
+            state.changedSinceBackup = false; state.lastBackupTime = Date().timeIntervalSince1970
+            return result
+        }
+    }
 }
 
 /// Main-actor adapter with a single dispatch deadline, no periodic polling. Its
@@ -207,7 +234,7 @@ public final class StoreWorker: Sendable {
     private var timer: DispatchWorkItem?
     private var warningTimer: DispatchWorkItem?
     private var generation: UInt64 = 0
-    private struct Waiter { let targets: [UUID: Int64]; let continuation: CheckedContinuation<Void, any Error> }
+    private struct Waiter { let targets: [UUID: Int64]; let continuation: CheckedContinuation<Void, any Error>; let timeout: DispatchWorkItem }
     private var waiters: [UUID: Waiter] = [:]
     public var onStateChange: (() -> Void)?
     public init(worker: StoreWorker) {
@@ -224,20 +251,26 @@ public final class StoreWorker: Sendable {
     public func flush() { pump(force: true) }
     public func requestClose(_ id: UUID) { scheduler.requestClose(id); flush() }
     public func cancelClose(_ id: UUID) { scheduler.cancelClose(id); changed() }
-    public func ensureDurable(_ targets: [UUID: Int64]) async throws {
+    public func forgetSavedDocument(_ id: UUID) throws { try scheduler.forgetSavedDocument(id); changed() }
+    public func ensureDurable(_ targets: [UUID: Int64], timeout: Double = 5) async throws {
         if targets.allSatisfy({ (scheduler.status($0.key)?.persistedRevision ?? -1) >= $0.value }) { return }
         let token = UUID()
         try await withCheckedThrowingContinuation { continuation in
-            waiters[token] = Waiter(targets: targets, continuation: continuation)
+            let deadline = DispatchWorkItem { [weak self] in MainActor.assumeIsolated {
+                guard let self, let waiter = self.waiters.removeValue(forKey:token) else { return }
+                waiter.continuation.resume(throwing:StoreFailure(.busy,operation:"save confirmation deadline"))
+            } }
+            waiters[token] = Waiter(targets: targets, continuation: continuation,timeout:deadline)
+            DispatchQueue.main.asyncAfter(deadline:.now()+max(0.01,timeout),execute:deadline)
             flush()
         }
     }
     private func changed() {
         for (token, waiter) in waiters {
             if waiter.targets.allSatisfy({ (scheduler.status($0.key)?.persistedRevision ?? -1) >= $0.value }) {
-                waiters.removeValue(forKey: token); waiter.continuation.resume()
+                waiters.removeValue(forKey: token); waiter.timeout.cancel(); waiter.continuation.resume()
             } else if let failure = scheduler.failure {
-                waiters.removeValue(forKey: token); waiter.continuation.resume(throwing: failure)
+                waiters.removeValue(forKey: token); waiter.timeout.cancel(); waiter.continuation.resume(throwing: failure)
             }
         }
         onStateChange?(); arm()

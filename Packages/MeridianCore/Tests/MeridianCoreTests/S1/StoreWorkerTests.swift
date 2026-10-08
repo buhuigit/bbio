@@ -11,6 +11,23 @@ private actor HeldWriter {
     func release() { let (batch, continuation) = waiting.removeFirst(); continuation.resume(returning: CommitACK(batch.revisions)) }
 }
 final class StoreWorkerTests: XCTestCase {
+    @MainActor func testSaveDeadlineKeepsPendingAndLateACKCanStillComplete() async throws {
+        let writer=HeldWriter(), id=UUID()
+        let coordinator=SaveCoordinator(clock:{ ProcessInfo.processInfo.systemUptime },writer:{ try await writer.commit($0) })
+        try coordinator.register(id,persistedRevision:0)
+        try coordinator.enqueue(.init(documentID:id,revision:1,range:NSRange(location:0,length:0),replacement:[97]))
+        do { try await coordinator.ensureDurable([id:1],timeout:0.03); XCTFail("blocked save must return to the caller") }
+        catch let failure as StoreFailure { XCTAssertEqual(failure.kind,.busy) }
+        XCTAssertEqual(coordinator.scheduler.pendingCount,1)
+        XCTAssertEqual(coordinator.scheduler.status(id)?.persistedRevision,0)
+        XCTAssertThrowsError(try coordinator.forgetSavedDocument(id))
+        await writer.release()
+        for _ in 0..<100 { if coordinator.scheduler.allSaved() { break }; try await Task.sleep(for:.milliseconds(5)) }
+        XCTAssertTrue(coordinator.scheduler.allSaved())
+        try coordinator.forgetSavedDocument(id); XCTAssertNil(coordinator.scheduler.status(id))
+        try coordinator.register(id,persistedRevision:1)
+        XCTAssertEqual(coordinator.scheduler.status(id)?.persistedRevision,1)
+    }
     @MainActor func testSlowDiskDoesNotStopNewInputAndACKStaysBehindCurrentRevision() async throws {
         let writer = HeldWriter(), id = UUID()
         let coordinator = SaveCoordinator(clock: { ProcessInfo.processInfo.systemUptime }, writer: { try await writer.commit($0) })

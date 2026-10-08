@@ -1,0 +1,46 @@
+{
+  "complete": true,
+  "elapsed_seconds": 30.60795106599835,
+  "recovery_matches": true,
+  "requested_seconds": 30,
+  "samples": [
+    {
+      "backup_bytes": 0,
+      "body_units": 29,
+      "database_bytes": 49152,
+      "edit_count": 0,
+      "elapsed_seconds": 0.02163652699891827,
+      "loaded_sessions": 2,
+      "pending_bytes": 122,
+      "receipt_count": 0,
+      "steps": 0,
+      "wal_bytes": 0
+    },
+    {
+      "backup_bytes": 0,
+      "body_units": 36,
+      "database_bytes": 49152,
+      "edit_count": 4,
+      "elapsed_seconds": 1.131736823997926,
+      "loaded_sessions": 2,
+      "pending_bytes": 0,
+      "receipt_count": 2,
+      "steps": 0,
+      "wal_bytes": 0
+    },
+    {
+      "backup_bytes": 49152,
+      "body_units": 232,
+      "database_bytes": 49152,
+      "edit_count": 32,
+      "elapsed_seconds": 30.607911991999572,
+      "loaded_sessions": 2,
+      "pending_bytes": 0,
+      "receipt_count": 30,
+      "steps": 29,
+      "wal_bytes": 0
+    }
+  ],
+  "scope": "real-time native controller/edit/save/tab/WebView soak in isolated hidden window; excludes human IME, VoiceOver, compositor latency and physical footprint",
+  "started": "2026-10-08T09:14:31Z"
+}

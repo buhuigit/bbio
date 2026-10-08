@@ -265,16 +265,18 @@ public final class WorkspaceStore: @unchecked Sendable {
         }
     }
     /// Safe only after edits ACK. Closing hides a draft; it never deletes its content.
-    public func closeDocument(_ id: DocumentID, requiredRevision: Int64) throws {
+    public func closeDocument(_ id: DocumentID, requiredRevision: Int64, beforeCommit: (() throws -> Void)? = nil) throws {
         try withDatabase { db in try db.transaction {
             guard try db.query("SELECT durable_revision FROM documents WHERE id=?", [.text(id.uuidString)]).first?.first?.integer == requiredRevision else { throw StoreFailure(.revisionConflict, operation: "close pending document") }
             try db.write("DELETE FROM tabs WHERE doc_id=?", [.text(id.uuidString)])
             try db.write("UPDATE documents SET closed_at=? WHERE id=?", [.real(Date().timeIntervalSince1970), .text(id.uuidString)])
             try db.write("UPDATE workspace_state SET active_doc_id=(SELECT doc_id FROM tabs ORDER BY position LIMIT 1) WHERE active_doc_id=?", [.text(id.uuidString)])
+            try beforeCommit?()
         } }
     }
     public func activate(_ id: DocumentID, selection: NSRange = NSRange(location: 0, length: 0), scrollAnchor: Int = 0) throws {
         try withDatabase { db in try db.transaction {
+            guard try db.query("SELECT id FROM documents WHERE id=? AND deleted_at IS NULL", [.text(id.uuidString)]).count == 1 else { throw StoreFailure(.invalidData, operation: "document is in trash") }
             let restored = try Self.restore(id, db: db)
             guard restored.isComplete, let count = restored.snapshot?.codeUnits.count, selection.location >= 0, selection.length >= 0, scrollAnchor >= 0 else { throw StoreFailure(.invalidData, operation: "tab state") }
             let start = min(selection.location, count), length = min(selection.length, count - start)
