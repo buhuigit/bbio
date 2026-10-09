@@ -129,6 +129,7 @@ import MeridianCore
         placeholder.alignment = .center; placeholder.textColor = .secondaryLabelColor
         retryButton.target = self; retryButton.action = #selector(retry(_:)); exportButton.target = self; exportButton.action = #selector(exportCopy(_:))
         status.font = .systemFont(ofSize: 11); status.lineBreakMode = .byTruncatingMiddle
+        status.setAccessibilityIdentifier("workspace-save-status"); status.setAccessibilityLabel("保存状态")
         let footer = NSStackView(views: [status,retryButton,exportButton]); footer.spacing = 12
         let root = NSStackView(views: [tabScroller,typePanel.bar,searchPanel.bar,placeholder,body,footer]); root.orientation = .vertical; root.alignment = .leading; root.spacing = 0
         root.edgeInsets = NSEdgeInsets(top: 0,left: 0,bottom: 8,right: 0); root.translatesAutoresizingMaskIntoConstraints = false

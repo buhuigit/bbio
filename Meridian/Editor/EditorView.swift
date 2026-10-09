@@ -35,6 +35,22 @@ final class EditorView: NSTextView {
     static let maximumParagraphUnits = 4096 // S0 mixed Unicode p95 <50ms; >1024 enters the reduced profile.
     override var undoManager: UndoManager? { documentUndo }
 
+    // Keep responder-chain menu actions on the same per-document manager that
+    // NSTextView uses to register edits. The window's fallback manager is separate.
+    @objc func undo(_ sender: Any?) {
+        guard isEditable, !hasMarkedText(), documentUndo?.canUndo == true else { return }
+        breakUndoCoalescing(); documentUndo?.undo()
+    }
+    @objc func redo(_ sender: Any?) {
+        guard isEditable, !hasMarkedText(), documentUndo?.canRedo == true else { return }
+        breakUndoCoalescing(); documentUndo?.redo()
+    }
+    override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(undo(_:)) { return isEditable && !hasMarkedText() && documentUndo?.canUndo == true }
+        if menuItem.action == #selector(redo(_:)) { return isEditable && !hasMarkedText() && documentUndo?.canRedo == true }
+        return super.validateMenuItem(menuItem)
+    }
+
     override func shouldChangeText(in affectedCharRange: NSRange, replacementString: String?) -> Bool {
         guard permitsReplacement(in:affectedCharRange,replacement:replacementString) else { return false }
         return super.shouldChangeText(in:affectedCharRange,replacementString:replacementString)

@@ -39,6 +39,10 @@ import MeridianCore
         font.addItems(withTitles:["12","14","16","18","20","24","28"])
         indent.addItems(withTitles:["2","4","8"])
         budget.addItems(withTitles:["64 MiB","128 MiB","256 MiB","512 MiB","1024 MiB","2048 MiB","8192 MiB"])
+        theme.setAccessibilityLabel("主题"); theme.setAccessibilityIdentifier("preference-theme")
+        font.setAccessibilityLabel("字号"); font.setAccessibilityIdentifier("preference-font")
+        indent.setAccessibilityLabel("缩进"); indent.setAccessibilityIdentifier("preference-indent")
+        budget.setAccessibilityLabel("备份预算"); budget.setAccessibilityIdentifier("preference-backup-budget")
         let preferences=NSStackView(views:[NSTextField(labelWithString:"主题"),theme,NSTextField(labelWithString:"字号"),font,NSTextField(labelWithString:"缩进"),indent]); preferences.spacing=8
         root.addArrangedSubview(preferences)
         let save=NSButton(title:"保存设置",target:self,action:#selector(saveSettings(_:)))
