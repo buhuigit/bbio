@@ -613,6 +613,29 @@ extension WorkspaceTests {
 }
 
 extension WorkspaceTests {
+    @MainActor func testTabClickKeepsSelectionWhenAlreadyActiveOrSwitchDeniedByMarkedText() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S5-TabAction-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let c = MainWindowController(); await c.start(paths: .init(root: root)); c.showWindow(nil)
+        let first = try XCTUnwrap(c.model.active)
+        try await c.model.newDocument(); let second = try XCTUnwrap(c.model.active)
+        func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+        let tabs = descendants(try XCTUnwrap(c.window?.contentView)).compactMap { $0 as? NSButton }.filter { $0.bezelStyle == .rounded && $0.action == NSSelectorFromString("selectTab:") }
+        let old = try XCTUnwrap(tabs.first { $0.identifier?.rawValue == second.uuidString })
+        let other = try XCTUnwrap(tabs.first { $0.identifier?.rawValue == first.uuidString })
+        old.performClick(nil)
+        for _ in 0..<20 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(c.model.active, second); XCTAssertEqual(old.state, .on); XCTAssertEqual(other.state, .off)
+        c.editor.setMarkedText("候选", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: 0, length: 0))
+        XCTAssertTrue(c.editor.hasMarkedText())
+        other.performClick(nil)
+        for _ in 0..<20 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(c.editor.hasMarkedText())
+        XCTAssertEqual(c.model.active, second); XCTAssertEqual(old.state, .on); XCTAssertEqual(other.state, .off)
+        c.editor.unmarkText(); c.typePanel.stop()
+        try await c.model.prepareShutdown(); c.close()
+    }
+
     @MainActor func testHundredTabsSidebarFitsAllRowsAndScrollsToLast() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S5-Sidebar-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }

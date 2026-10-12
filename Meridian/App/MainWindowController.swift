@@ -174,6 +174,9 @@ import MeridianCore
     }
     private func endComposition() { editor.inputContext?.discardMarkedText(); editor.unmarkText(); editor.breakUndoCoalescing() }
     private func switchTo(_ id: UUID) {
+        // A push-on/off tab toggles before delivering its action. Keep the visual
+        // state tied to the active document while loading, or if switching is denied.
+        navigationButtons[id]?.tab.state = model.active == id ? .on : .off
         guard !editor.hasMarkedText() else { message = "请完成或取消输入法组词后再切换文稿。"; refreshStatus(); return }
         captureViewState(); editor.breakUndoCoalescing()
         perform { try await self.model.select(id) }
