@@ -10,11 +10,20 @@ on:
       - 'MeridianUITests/**'
       - 'Packages/**'
       - 'scripts/**'
+      - 'docs/USER_GUIDE.md'
+      - 'docs/DATA_AND_PRIVACY.md'
+      - 'docs/DEVELOPMENT_RELEASE.md'
+      - 'docs/licenses/**'
       - '.github/workflows/macos.yml'
   workflow_dispatch:
     inputs:
       benchmarks:
         description: 'Record 20 Release core performance samples (not UI performance acceptance)'
+        required: false
+        default: false
+        type: boolean
+      native_metrics:
+        description: 'Record optional Release native scheduling, lifecycle and standalone empty-app resources (no 8-hour test)'
         required: false
         default: false
         type: boolean
@@ -53,6 +62,12 @@ jobs:
         run: bash scripts/benchmark.sh
       - name: Build universal development app
         run: bash scripts/build.sh
+      - name: Optional S5 Release native measurements
+        if: github.event_name == 'workflow_dispatch' && inputs.native_metrics
+        run: bash scripts/native-metrics.sh
+      - name: Optional standalone empty-app resources
+        if: github.event_name == 'workflow_dispatch' && inputs.native_metrics
+        run: bash scripts/resources.sh
       - name: Launch app without test library paths
         run: bash scripts/standalone-launch.sh .build/xcode/Build/Products/Release/Meridian.app
       - name: Upload app and checksum

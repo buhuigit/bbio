@@ -35,6 +35,8 @@ import MeridianCore
     private var statistics = ""
     private var lineStarts = [0]
     private var lastBuiltTabs: [String] = []
+    private var navigationActive: UUID?
+    private var navigationButtons: [UUID: (tab: NSButton, side: NSButton)] = [:]
     private var presenter: BoundFilePresenter?
     var ready: Bool { model.opened }
 
@@ -110,7 +112,10 @@ import MeridianCore
 
         tabScroller.heightAnchor.constraint(equalToConstant: 47).isActive = true
         sidebarStack.orientation = .vertical; sidebarStack.alignment = .leading; sidebarStack.spacing = 6; sidebarStack.edgeInsets = NSEdgeInsets(top: 14,left: 12,bottom: 14,right: 12)
-        sidebarStack.translatesAutoresizingMaskIntoConstraints = true
+        // The scroll document is sized explicitly from its content. An autoresizing
+        // height constraint would pin the previous height while rows are rebuilt.
+        sidebarStack.translatesAutoresizingMaskIntoConstraints = false
+        sidebar.identifier = NSUserInterfaceItemIdentifier("workspace-sidebar")
         sidebar.contentView = NavigationClipView(); sidebar.documentView = sidebarStack; sidebar.hasVerticalScroller = true; sidebar.drawsBackground = false
         sidebar.widthAnchor.constraint(equalToConstant: 230).isActive = true
 
@@ -174,8 +179,9 @@ import MeridianCore
         perform { try await self.model.select(id) }
     }
     private func refresh() {
-        let keys = model.order.map { "\($0):\(model.titles[$0] ?? "")" } + [model.active?.uuidString ?? ""] + model.metadata.values.filter(\.closed).sorted { $0.id.uuidString < $1.id.uuidString }.map { "closed:\($0.id):\($0.title)" }
+        let keys = model.order.map { "\($0):\(model.titles[$0] ?? "")" } + model.metadata.values.filter(\.closed).sorted { $0.id.uuidString < $1.id.uuidString }.map { "closed:\($0.id):\($0.title)" }
         if keys != lastBuiltTabs { lastBuiltTabs = keys; rebuildNavigation() }
+        else if navigationActive != model.active { updateNavigationSelection() }
         let session = model.activeSession
         if boundID != session?.id {
             bindingView = true
@@ -217,42 +223,64 @@ import MeridianCore
         refreshStatus()
     }
     private func rebuildNavigation() {
-        for view in tabStrip.arrangedSubviews { tabStrip.removeArrangedSubview(view); view.removeFromSuperview() }
-        for view in sidebarStack.arrangedSubviews { sidebarStack.removeArrangedSubview(view); view.removeFromSuperview() }
+        navigationButtons.removeAll()
         tabContentWidth = 0
-        sidebarStack.addArrangedSubview(NSTextField(labelWithString: "打开的文稿"))
+        var tabs: [NSView] = []
+        var rows: [NSView] = [NSTextField(labelWithString: "打开的文稿")]
         for id in model.order {
             let button = NSButton(title: model.titles[id] ?? "未命名",target: self,action: #selector(selectTab(_:))); button.identifier = NSUserInterfaceItemIdentifier(id.uuidString)
             let selected = model.active == id
             button.setButtonType(.pushOnPushOff); button.bezelStyle = .rounded
-            button.state = selected ? .on : .off
-            button.bezelColor = selected ? .controlAccentColor : nil
-            button.font = .systemFont(ofSize:13,weight:selected ? .semibold : .regular)
-            button.image = selected ? NSImage(systemSymbolName:"circle.fill",accessibilityDescription:"当前标签") : nil
             button.imagePosition = .imageLeading
-            button.setAccessibilityLabel("\(selected ? "当前标签" : "切换到") \(button.title)")
-            button.setAccessibilityValue(selected ? "已选中" : "未选中")
+            // Reserve the selected title/indicator width for every tab, so selection
+            // never squeezes its children or shifts the following tabs.
+            styleTab(button, selected: true)
             let close = NSButton(title: "×",target: self,action: #selector(closeTabButton(_:))); close.identifier = button.identifier; close.bezelStyle = .inline; close.setAccessibilityLabel("关闭 \(button.title)")
+            let width = button.fittingSize.width + close.fittingSize.width + 4
+            styleTab(button, selected: selected)
             let group = NSStackView(views:[button,close]); group.distribution = .fill; group.spacing = 4
             // Give each tab its content width. Only the trailing spacer absorbs spare width.
-            let width = button.fittingSize.width + close.fittingSize.width + group.spacing
             group.widthAnchor.constraint(equalToConstant:width).isActive = true
             tabContentWidth += width + tabStrip.spacing
-            tabStrip.addArrangedSubview(group)
-            let side = NSButton(title: button.title,target: self,action: #selector(selectTab(_:))); side.identifier = button.identifier; side.bezelStyle = .inline; side.font = .systemFont(ofSize:13,weight:selected ? .semibold : .regular); side.image = button.image; side.imagePosition = .imageLeading; sidebarStack.addArrangedSubview(side)
+            tabs.append(group)
+            let side = NSButton(title: button.title,target: self,action: #selector(selectTab(_:))); side.identifier = button.identifier; side.bezelStyle = .inline; side.font = .systemFont(ofSize:13,weight:selected ? .semibold : .regular); side.image = button.image; side.imagePosition = .imageLeading; rows.append(side)
+            navigationButtons[id] = (button, side)
         }
         let spacer = NSView(); spacer.widthAnchor.constraint(greaterThanOrEqualToConstant:0).isActive = true
-        spacer.setContentHuggingPriority(.defaultLow,for:.horizontal); tabStrip.addArrangedSubview(spacer)
-        sidebarStack.addArrangedSubview(NSTextField(labelWithString: "最近关闭（保留草稿）"))
+        spacer.setContentHuggingPriority(.defaultLow,for:.horizontal); tabs.append(spacer)
+        rows.append(NSTextField(labelWithString: "最近关闭（保留草稿）"))
         for item in model.metadata.values.filter({ !model.order.contains($0.id) }).sorted(by: { ($0.closedAt ?? 0) > ($1.closedAt ?? 0) }).prefix(20) {
-            let button = NSButton(title: model.titles[item.id] ?? item.title,target: self,action: #selector(reopenTab(_:))); button.identifier = NSUserInterfaceItemIdentifier(item.id.uuidString); button.bezelStyle = .inline; sidebarStack.addArrangedSubview(button)
+            let button = NSButton(title: model.titles[item.id] ?? item.title,target: self,action: #selector(reopenTab(_:))); button.identifier = NSUserInterfaceItemIdentifier(item.id.uuidString); button.bezelStyle = .inline; rows.append(button)
         }
-        sidebarStack.addArrangedSubview(NSButton(title: "全部保留草稿…",target: self,action: #selector(retainedMenu(_:))))
+        rows.append(NSButton(title: "全部保留草稿…",target: self,action: #selector(retainedMenu(_:))))
+        // Install each list once, rather than regenerating stack constraints for
+        // every intermediate row when restoring a large tab set.
+        tabStrip.setViews(tabs, in: .leading)
+        sidebarStack.setViews(rows, in: .top)
+        navigationActive = model.active
+    }
+    private func styleTab(_ button: NSButton, selected: Bool) {
+        button.state = selected ? .on : .off
+        button.bezelColor = selected ? .controlAccentColor : nil
+        button.font = .systemFont(ofSize:13,weight:selected ? .semibold : .regular)
+        button.image = selected ? NSImage(systemSymbolName:"circle.fill",accessibilityDescription:"当前标签") : nil
+        button.setAccessibilityLabel("\(selected ? "当前标签" : "切换到") \(button.title)")
+        button.setAccessibilityValue(selected ? "已选中" : "未选中")
+    }
+    private func updateNavigationSelection() {
+        // Selection changes retain the existing rows, their order and scroll origin.
+        for id in Set([navigationActive, model.active].compactMap { $0 }) {
+            guard let controls = navigationButtons[id] else { continue }
+            let selected = model.active == id
+            styleTab(controls.tab, selected: selected)
+            controls.side.font = controls.tab.font; controls.side.image = controls.tab.image
+        }
+        navigationActive = model.active
     }
     private func sizeNavigationDocuments() {
-        tabStrip.layoutSubtreeIfNeeded(); sidebarStack.layoutSubtreeIfNeeded()
         tabStrip.setFrameSize(NSSize(width:max(tabScroller.contentSize.width,tabContentWidth),height:32))
         sidebarStack.setFrameSize(NSSize(width:sidebar.contentSize.width,height:max(1,sidebarStack.fittingSize.height)))
+        tabStrip.layoutSubtreeIfNeeded(); sidebarStack.layoutSubtreeIfNeeded()
     }
     private func refreshStatus() {
         retryButton.isHidden = model.saves.scheduler.failure == nil

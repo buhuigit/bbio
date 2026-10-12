@@ -1,6 +1,7 @@
 import AppKit
 import XCTest
 import MeridianCore
+import CryptoKit
 @testable import Meridian
 
 final class WorkspaceTests: XCTestCase {
@@ -612,6 +613,161 @@ extension WorkspaceTests {
 }
 
 extension WorkspaceTests {
+    @MainActor func testHundredTabsSidebarFitsAllRowsAndScrollsToLast() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S5-Sidebar-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let worker = StoreWorker(), paths = WorkspacePaths(root: root)
+        _ = try await worker.open(paths)
+        var ids: [UUID] = []
+        for index in 0..<100 { ids.append(try await worker.createDocument(title: "测试 \(index)")) }
+        try await worker.saveTabs(ids.map { TabState(documentID: $0) }, active: ids[0], presentation: .init())
+        try await worker.shutdown(requiredRevisions: [:])
+        let c = MainWindowController(); await c.start(paths: paths); c.showWindow(nil)
+        func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+        let sidebar = try XCTUnwrap(descendants(try XCTUnwrap(c.window?.contentView)).compactMap { $0 as? NSScrollView }.first { $0.identifier?.rawValue == "workspace-sidebar" })
+        let originalRows = descendants(try XCTUnwrap(sidebar.documentView)).compactMap { $0 as? NSButton }.filter { $0.identifier != nil }.map(ObjectIdentifier.init)
+        for id in [ids[0], ids[99], ids[49], ids[0]] {
+            try await c.model.select(id); c.window?.contentView?.layoutSubtreeIfNeeded()
+            let document = try XCTUnwrap(sidebar.documentView)
+            let buttons = descendants(document).compactMap { $0 as? NSButton }.filter { $0.identifier != nil }
+            XCTAssertEqual(buttons.count, 100)
+            XCTAssertEqual(buttons.map(ObjectIdentifier.init), originalRows)
+            let last = try XCTUnwrap(buttons.first { $0.title == "测试 99" })
+            XCTAssertGreaterThan(document.bounds.height, sidebar.contentSize.height)
+            XCTAssertGreaterThanOrEqual(document.bounds.height, last.frame.maxY)
+            XCTAssertEqual(buttons.map(\.title), (0..<100).map { "测试 \($0)" })
+            document.scrollToVisible(last.frame)
+            XCTAssertTrue(document.visibleRect.intersects(last.frame))
+        }
+        try await c.model.prepareShutdown(); c.close()
+    }
+
+    @MainActor func testS5ReleaseNativeMeasurements() async throws {
+        #if DEBUG
+        throw XCTSkip("Release-only, opt-in native measurements")
+        #else
+        guard let output = ProcessInfo.processInfo.environment["MERIDIAN_NATIVE_METRICS_OUTPUT"] else {
+            throw XCTSkip("opt-in native measurements; no long-session load")
+        }
+        NSApp.windows.forEach { $0.orderOut(nil) }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Meridian-S5-Metrics-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let paths = WorkspacePaths(root: root), seed = StoreWorker()
+        _ = try await seed.open(paths)
+        let row = "中文🙂 English e\u{301}\n{\"key\":42}\nname,value\n甲,1\nSELECT id FROM notes;\n"
+        let rowUnits = Array(row.utf16)
+        var units: [UInt16] = []
+        while units.count + rowUnits.count <= 52_400 { units.append(contentsOf: rowUnits) }
+        units.append(contentsOf: repeatElement(32, count: 52_400 - units.count)); units.append(10)
+        var ids: [UUID] = [], hash = SHA256()
+        for index in 0..<100 {
+            let body = Array("S5_NEEDLE_\(index)\n".utf16) + units
+            let id = try await seed.createDocument(title: "采样 \(index)", codeUnits: body)
+            ids.append(id); hash.update(data: TextSnapshot(documentID: id, codeUnits: body).utf16LE)
+        }
+        try await seed.saveTabs(ids.map { TabState(documentID: $0) }, active: ids[0], presentation: .init())
+        try await seed.shutdown(requiredRevisions: [:])
+        print("S5 native metrics: isolated 100-document corpus ready")
+        func now() -> Double { ProcessInfo.processInfo.systemUptime }
+        func metric(_ values: [Double]) -> [String: Any] {
+            let sorted = values.sorted()
+            func rank(_ p: Double) -> Double { sorted[max(0, Int(ceil(p * Double(sorted.count))) - 1)] }
+            return ["samples_ms": values, "p50_ms": rank(0.5), "p95_ms": rank(0.95), "p99_ms": rank(0.99)]
+        }
+        func display(_ c: MainWindowController) {
+            c.window?.contentView?.layoutSubtreeIfNeeded(); c.window?.displayIfNeeded()
+        }
+        var restore: [Double] = []
+        for _ in 0..<20 {
+            let start = now(), c = MainWindowController()
+            await c.start(paths: paths); c.showWindow(nil); display(c)
+            restore.append((now() - start) * 1000)
+            XCTAssertTrue(c.ready); XCTAssertTrue(c.editor.isEditable)
+            XCTAssertEqual(c.model.order.count, 100); XCTAssertEqual(c.model.sessions.count, 1)
+            XCTAssertTrue(c.editor.string.hasPrefix("S5_NEEDLE_0\n"))
+            c.typePanel.stop(); c.searchPanel.hide()
+            try await c.model.prepareShutdown(); c.close()
+        }
+        print("S5 native metrics: 20 controller restores completed")
+        let c = MainWindowController()
+        await c.start(paths: paths); c.showWindow(nil)
+        var switches: [Double] = []
+        for id in ids {
+            let start = now(); try await c.model.select(id); display(c)
+            switches.append((now() - start) * 1000)
+            XCTAssertEqual(c.model.sessions.values.reduce(0) { $0 + $1.content.textLayoutManagers.count }, 1)
+        }
+        XCTAssertEqual(c.model.sessions.count, 100)
+        print("S5 native metrics: 100 cold tab switches completed")
+        try await c.model.select(ids[0])
+        let session = try XCTUnwrap(c.model.activeSession)
+        var pending: [Int64: Double] = [:], acknowledgements: [Double] = [], edits: [Double] = []
+        let original = c.model.saves.onStateChange
+        c.model.saves.onStateChange = { [weak c] in
+            original?()
+            guard let durable = c?.model.saves.scheduler.status(session.id)?.persistedRevision else { return }
+            for (revision, start) in pending where revision <= durable {
+                acknowledgements.append((now() - start) * 1000); pending.removeValue(forKey: revision)
+            }
+        }
+        let began = now()
+        // Natural 1-second maximum scheduling stays in force throughout the run.
+        // Do not call ensureDurable/flush per edit: that would bypass the scheduler.
+        while now() - began < 60 {
+            let start = now(), revision = session.storage.revision + 1
+            pending[revision] = start
+            c.editor.insertText("中🙂e\u{301}\n", replacementRange: NSRange(location: 0, length: 0))
+            XCTAssertEqual(session.storage.revision, revision)
+            display(c); edits.append((now() - start) * 1000)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let inputDuration = now() - began
+        let deadline = now() + 5
+        while !pending.isEmpty && now() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(pending.isEmpty); XCTAssertEqual(acknowledgements.count, edits.count)
+        print("S5 native metrics: 60-second input/ACK measurements completed")
+        c.model.saves.onStateChange = original
+        try await c.model.newDocument()
+        c.editor.insertText("# 预览释放采样\n\n中文🙂 **Markdown**\n", replacementRange: NSRange(location: 0, length: 0))
+        c.typePanel.choose(.markdown)
+        var released = 0
+        for _ in 0..<100 {
+            c.typePanel.showPreview(2)
+            let deadline = now() + 5
+            while (c.typePanel.webHost == nil || c.typePanel.webHost?.webView.isLoading == true) && now() < deadline {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            XCTAssertNotNil(c.typePanel.webHost)
+            XCTAssertFalse(c.typePanel.webHost?.webView.isLoading ?? true)
+            XCTAssertNotNil(c.typePanel.webHost?.webView.url)
+            weak var host = c.typePanel.webHost
+            weak var webView = c.typePanel.webHost?.webView
+            c.typePanel.showPreview(0)
+            let releaseDeadline = now() + 2
+            while (host != nil || webView != nil) && now() < releaseDeadline { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertNil(host); XCTAssertNil(webView)
+            if host == nil && webView == nil { released += 1 }
+        }
+        c.typePanel.stop(); c.searchPanel.hide()
+        try await c.model.prepareShutdown(); c.close()
+        print("S5 native metrics: 100 preview release cycles completed")
+        let report: [String: Any] = [
+            "scope": "Release formal controller restore/AppKit display calls, natural continuous-input save ACK, and preview object release; not process launch, compositor frames, Instruments leaks or WebKit helper memory",
+            "system": ProcessInfo.processInfo.operatingSystemVersionString,
+            "corpus_documents": 100, "corpus_sha256": hash.finalize().map { String(format: "%02x", $0) }.joined(),
+            "corpus_utf16_bytes": 100 * units.count * 2 + (0..<100).reduce(0) { $0 + "S5_NEEDLE_\($1)\n".utf16.count * 2 },
+            "os_page_cache_evicted": false, "restore_repeats": 20, "restore_and_display_call": metric(restore),
+            "cold_tab_select_and_display_call": metric(switches), "input_seconds": inputDuration,
+            "input_and_display_call": metric(edits), "input_to_durable_ack_including_schedule": metric(acknowledgements),
+            "preview_cycles": 100, "preview_host_and_webview_released_cycles": released,
+            "ack_p95_below_1200ms": (metric(acknowledgements)["p95_ms"] as? Double ?? .infinity) < 1200
+        ]
+        let destination = URL(fileURLWithPath: output)
+        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]).write(to: destination, options: .atomic)
+        #endif
+    }
+
     @MainActor func testS5NativeLongSessionRecordsGrowthAndRecovery() async throws {
         let env=ProcessInfo.processInfo.environment
         guard let duration=env["MERIDIAN_SOAK_SECONDS"].flatMap(Double.init), duration >= 30,

@@ -6,7 +6,7 @@
 
 正式 AppKit 窗口支持多标签草稿、独立撤销、行号与折行、浅/深/系统主题、关闭重开、重启恢复、文件打开/另存/显式写回与外部冲突保护。自动保存更新本机工作库，只有 ⌘S 才写回原文件；界面分开显示这两种状态。⌘F 查找当前文稿，⌘⇧F 搜索全部打开标签（含未落盘和冷标签），支持大小写开关、定位与当前文稿替换/全部替换。五种类型支持受限分析、诊断/大纲与只读预览，JSON 可无损格式化并一次撤销。
 
-S5 已接入 ⌘, 设置与草稿整理：最近关闭分页、可恢复回收列表、确认后清空当前页、空间说明与显式整理，必要字号/缩进/默认折行/类型开关/备份预算。历史备份可能仍保留已删除内容。完整原生性能、8 小时与辅助功能验收仍在进行，见 [S5 记录](docs/research/s5-progress.md)。
+S5 已接入 ⌘, 设置与草稿整理：最近关闭分页、可恢复回收列表、确认后清空当前页、空间说明与显式整理，必要字号/缩进/默认折行/类型开关/备份预算。历史备份可能仍保留已删除内容。完整原生性能与辅助功能验收仍在进行，见 [S5 记录](docs/research/s5-progress.md)。8 小时测试由用户后续自行执行，未记为通过，不阻塞其他开发与交付准备。
 
 首版每段最多 4,096 UTF-16 码元，单文稿最多 20 MiB UTF-16，打开文稿总量最多 100 MiB。超限操作拒绝并保留原文。撤销最多 200 组，关闭标签后不保留历史。编码支持严格 UTF-8、UTF-16LE/BE 和明确选择 ISO-8859-1，保留 BOM 和实际换行。
 
@@ -14,7 +14,7 @@ S5 已接入 ⌘, 设置与草稿整理：最近关闭分页、可恢复回收�
 
 ## 构建和测试
 
-优先使用 [GitHub Actions](https://github.com/buhuigit/bbio/actions) 构建。源码变化推送到 main 后，运行核心及原生适配层测试，并上传 Universal `.app` 压缩包、校验值和测试报告；纯文档变化不触发构建，也可手动运行。
+优先使用 [GitHub Actions](https://github.com/buhuigit/bbio/actions) 构建。源码或随包资料变化推送到 main 后，运行核心及原生适配层测试，并上传 Universal 开发包、校验值和测试报告；研究记录等其他纯文档变化不触发构建，也可手动运行。开发包同时包含使用说明、数据说明、许可证原文和构建信息，压缩体积检查上限为 40 MiB。
 
 构建产物是未签名、未公证的开发 Alpha，尚未验证 macOS 14 和双架构实际运行。
 
@@ -30,7 +30,9 @@ bash scripts/probes.sh 20     # 隔离 SQLite 强杀/事务、搜索性能与 Un
 bash scripts/test.sh ui      # GUI 输入/退出/恢复验收，按需运行，不默认放入 GitHub
 bash scripts/build.sh       # 本机备用构建入口，默认优先 GitHub
 bash scripts/benchmark.sh   # 20 次 Release 核心采样，也可 GitHub 手动选择 benchmarks
-bash scripts/soak.sh 28800  # 隔离原生 8 小时真实墙钟负载，按需执行
+bash scripts/native-metrics.sh # 按需 Release 恢复/标签/60 秒保存 ACK/100 次预览释放
+bash scripts/resources.sh   # 独立 Release 应用空标签 60 秒 CPU 与 physical footprint
+bash scripts/soak.sh 28800  # 留给用户后续自行执行，本轮不启动
 ```
 
 需要支持 Swift 6 的完整 Xcode；项目明确使用 Swift 6 语言模式及严格并发检查。构建和测试产物写入项目 `.build/`，不使用个人绝对路径。原生和核心测试注入隔离库；普通启动使用正式工作库。人工测试可通过 MERIDIAN_WORKSPACE 指定独立位置。

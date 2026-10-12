@@ -1,6 +1,6 @@
 # S5 可靠性与完整体验：进行中
 
-日期：2026-10-09。S5 尚未通过完整出口；本记录只标明已实现/验证的部分，不以核心采样代替原生性能或人工验收。
+日期：2026-10-12。S5 尚未通过完整出口；本记录只标明已实现/验证的部分，不以核心采样代替原生性能或人工验收。用户已将 8 小时测试留作后续自行执行；本轮不启动或等待该负载，保留为未验收，不阻塞其他开发及 S6 交付准备。
 
 ## 本轮实现
 
@@ -53,4 +53,25 @@
 
 实际按键暴露了一个先前直接调用 UndoManager 的原生测试未覆盖的问题：编辑菜单的 `undo:` / `redo:` 没有明确落到编辑器当前文稿的撤销管理器。EditorView 现显式处理并验证这两个响应链动作，组词或只读时禁用；实际 ⌘Z / ⌘⇧Z 已验证。偏好弹出菜单补充了可访问名称与标识，保存状态也有稳定标识，测试读取状态文字的 value。
 
-本机可用 `bash scripts/test.sh ui` 重跑；GUI 测试保留在本机，不加入默认 GitHub 流程。两种真实输入法候选交互、拖动/粘贴、VoiceOver 实际朗读、完整纯键盘、减少动态效果/增加对比度、窄窗口与系统退出矩阵继续保留。8 小时报告、完整 Release 原生性能与资源报告没有完成前，S5 不勾选全部验收，不进入 S6 发布完成宣称。
+本机可用 `bash scripts/test.sh ui` 重跑；GUI 测试保留在本机，不加入默认 GitHub 流程。两种真实输入法候选交互、拖动/粘贴、VoiceOver 实际朗读、完整纯键盘、减少动态效果/增加对比度、窄窗口与系统退出矩阵继续保留。8 小时测试移交用户，不再作为本轮推进的等待条件；完整 Release 原生性能与资源报告仍需补齐，S5 不勾选全部验收，S6 可推进交付准备但不宣称公开发布完成。
+
+## 2026-10-12 原生采样与交付准备
+
+遵照用户安排，8 小时测试本轮没有启动。新增 `scripts/native-metrics.sh` 按需 Release 入口：固定 100 文稿、10,482,780 UTF-16 字节的中文/英文/组合字符/emoji/JSON/CSV/SQL 语料，20 次正式 controller 恢复、100 次冷标签切换、60 秒持续输入与自然调度 ACK、100 次实际 Markdown 预览加载/关闭。采样期间不逐笔调用 flush/ensureDurable，全部 465 笔输入自然获得 ACK。原生对象释放和导航回归共 4 项通过、0 失败，见 [测试摘要](s5-native-metrics-test-results.json) 与 [原始样本](s5-native-performance.json)。环境为 macOS 26.5.1、x86_64 测试进程、Release；不据此推断物理 CPU 架构。
+
+发现并修复：侧栏旧高度的 autoresizing 约束与 100 行内容冲突；仅切换选中标签时反复重建全部导航按钮。现在侧栏按内容定高，切换只更新前后两个按钮，预留选中指示宽度，行顺序及滚动保持；列表初始化按批量安装。100 标签侧栏可完整滚动，三标签始终紧凑排列，搜索/正文/选中指示一致，切换保留侧栏按钮对象。
+
+| 最终本机 Release 采样（毫秒） | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: |
+| controller 创建/恢复及 AppKit display 调用结束 | 3899.10 | 5003.99 | 5215.32 |
+| 冷标签选择及 display 调用结束（100 次） | 150.35 | 210.34 | 250.34 |
+| 输入及 display 调用结束（465 次） | 23.50 | 31.52 | 47.20 |
+| 输入至可靠 ACK，含自然调度（465 次） | 635.91 | 1081.73 | 1095.93 |
+
+保存 ACK p95 满足 1.2 秒目标；100 次预览关闭后 ProbePreviewHost 与 WKWebView 弱引用均释放。恢复和输入的测量止于 AppKit 同步 display 调用，包含同一 XCTest 宿主中的重复窗口，不是独立进程启动到可编辑或屏幕呈现帧。恢复数值偏高，不能宣称 1.5 秒恢复/16 毫秒可见帧目标通过；仍需独立进程与帧测量及进一步定位。批量安装未明显降低此宿主恢复 p95，[修改前完整样本](s5-native-before-batch-layout.json) 保留，不以机制改动替代性能验收。修改前采样期间做过 2 秒调用栈分析；最终采样未附加分析器。没有清除 OS 页缓存。
+
+`scripts/resources.sh <Release app> <output.json>` 另起自有独立应用，去除 XCTest/DYLD 覆盖，随机空草稿库、10 秒预热、60.47 秒空闲，主进程峰值 physical footprint 为 40,615,936 字节（约 38.74 MiB），单核 CPU 约 0.00524%，窗口可见，两个空草稿基线目标通过。[原始资源采样](s5-empty-resources.json) 保留全部 60 个样本。CPU 使用 `proc_pid_rusage` 的 Mach 时间并按 timebase 换算；依据 Apple XNU 的 [fill_task_rusage](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/kern/bsd_kern.c) 和 [task_power_info_locked](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/kern/task.c)。这不包含 100 标签或 WebKit 辅助进程预算，也不能将 XCTest 宿主 RSS 当作应用预算。
+
+上述原生采样与独立资源检查只在 GitHub 手动选择 `native_metrics` 时执行，默认推送增加 100 标签正确性回归并跳过性能负载。GUI 和 8 小时仍不进入默认流程。
+
+S6 开发包准备已加入 [使用说明](../USER_GUIDE.md)、[数据与隐私说明](../DATA_AND_PRIVACY.md) 和 [开发包限制](../DEVELOPMENT_RELEASE.md)，随 Universal 开发包携带依赖许可证、构建信息与可直接按文件名核验的 SHA256，并检查压缩体积不超过 40 MiB。图标、项目公开许可证、完整兼容/系统退出矩阵、签名公证、干净机器下载验收仍未完成。
