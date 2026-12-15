@@ -18,7 +18,7 @@ task_package=.build/distribution/Meridian-development
 rm -rf "$task_package"
 mkdir -p "$task_package/licenses"
 ditto .build/xcode/Build/Products/Release/Meridian.app "$task_package/Meridian.app"
-cp docs/USER_GUIDE.md docs/DATA_AND_PRIVACY.md docs/DEVELOPMENT_RELEASE.md .build/artifacts/BUILD_INFO.txt "$task_package/"
+cp LICENSE docs/USER_GUIDE.md docs/DATA_AND_PRIVACY.md docs/DEVELOPMENT_RELEASE.md .build/artifacts/BUILD_INFO.txt "$task_package/"
 cp docs/licenses/* "$task_package/licenses/"
 ditto -c -k --sequesterRsrc --keepParent "$task_package" \
   .build/artifacts/Meridian-development-universal.zip

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'LICENSE'
       - 'Meridian/**'
       - 'Meridian.xcodeproj/**'
       - 'MeridianTests/**'
