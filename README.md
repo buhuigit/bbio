@@ -1,6 +1,10 @@
-# Meridian / bbio
+# Meridian
 
-面向 macOS 的多标签文本编辑器，优先保证本机草稿可靠保存与全标签检索。当前完成 S0 架构验证、S1 文档/存储核心，并接入 **S4 普通文本、JSON、Markdown、CSV、SQL 类型能力**。阶段构建由 GitHub Actions 核对。
+[English](README.en.md) · [使用指南](docs/USER_GUIDE.md) · [数据与隐私](docs/DATA_AND_PRIVACY.md) · [MIT](LICENSE)
+
+Meridian 是一款原生 macOS 多标签文本编辑器。你可以先写草稿，稍后再起文件名。按 **⌘⇧F** 能搜到所有打开标签里的内容，包括刚输入、还没保存的文字。打开已有文件时，自动保存只更新本机草稿，按 **⌘S** 才写回原文件。
+
+**开发预览版** · 目标系统为 macOS 14 及以上。使用支持 Swift 6 的完整 Xcode 打开 `Meridian.xcodeproj`，选择 `Meridian` 和本机 Mac，按 ⌘R 运行。首次构建需要下载依赖。请先用非重要文件试用。
 
 ## 当前可用范围
 
@@ -32,7 +36,7 @@ bash scripts/build.sh       # 本机备用构建入口，默认优先 GitHub
 bash scripts/benchmark.sh   # 20 次 Release 核心采样，也可 GitHub 手动选择 benchmarks
 bash scripts/native-metrics.sh # 按需 Release 恢复/标签/60 秒保存 ACK/100 次预览释放
 bash scripts/resources.sh   # 独立 Release 应用空标签 60 秒 CPU 与 physical footprint
-bash scripts/soak.sh 28800  # 留给用户后续自行执行，本轮不启动
+bash scripts/soak.sh 28800  # 可选的 8 小时持续使用测试
 ```
 
 需要支持 Swift 6 的完整 Xcode；项目明确使用 Swift 6 语言模式及严格并发检查。构建和测试产物写入项目 `.build/`，不使用个人绝对路径。原生和核心测试注入隔离库；普通启动使用正式工作库。人工测试可通过 MERIDIAN_WORKSPACE 指定独立位置。
@@ -53,3 +57,9 @@ bash scripts/soak.sh 28800  # 留给用户后续自行执行，本轮不启动
 - [S0 初始工程记录](docs/research/s0-bootstrap-results.md)
 - [交互原型](macos-editor-prototype.html)
 - [长期协作约定](AGENTS.md)
+
+## 反馈与许可
+
+欢迎[报告问题](https://github.com/buhuigit/bbio/issues)。请注明 macOS 版本、复现步骤、预期和实际结果。请用虚构文本复现，避免上传私人草稿、工作库或未经检查的诊断文件。
+
+Meridian 采用 [MIT 许可证](LICENSE)。[第三方依赖](docs/licenses/README.md)保留各自的许可证。
