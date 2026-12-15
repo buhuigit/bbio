@@ -2,6 +2,12 @@
 
 面向 macOS 的多标签文本编辑器，优先保证本机草稿可靠保存与全标签检索。当前完成 S0 架构验证、S1 文档/存储核心，并接入 **S4 普通文本、JSON、Markdown、CSV、SQL 类型能力**。阶段构建由 GitHub Actions 核对。
 
+## 试用随手记原型
+
+用浏览器直接打开 [macos-editor-prototype.html](macos-editor-prototype.html)。不用填标题，回车换行，按 ⌘ Enter 或 Ctrl Enter 记下一条。双击正文可以继续改，按 ⌘ K 搜索。点输入框右上角可以展开编辑，按 Esc 返回。
+
+这个单文件原型独立于 macOS 应用。随记和草稿保存在当前浏览器的本地存储里，与原生草稿库互不相通。更换浏览器、移动文件或清除浏览器数据后，原有内容可能不可见。设置里可导出全部文本，也可以将未改动的示例移到回收站。
+
 ## 当前可用范围
 
 正式 AppKit 窗口支持多标签草稿、独立撤销、行号与折行、浅/深/系统主题、关闭重开、重启恢复、文件打开/另存/显式写回与外部冲突保护。自动保存更新本机工作库，只有 ⌘S 才写回原文件；界面分开显示这两种状态。⌘F 查找当前文稿，⌘⇧F 搜索全部打开标签（含未落盘和冷标签），支持大小写开关、定位与当前文稿替换/全部替换。五种类型支持受限分析、诊断/大纲与只读预览，JSON 可无损格式化并一次撤销。
@@ -51,5 +57,5 @@ bash scripts/soak.sh 28800  # 留给用户后续自行执行，本轮不启动
 - [原生编辑与性能记录](docs/research/native-editor-results.md)
 - [人工输入验收](docs/research/manual-input-checklist.md)
 - [S0 初始工程记录](docs/research/s0-bootstrap-results.md)
-- [交互原型](macos-editor-prototype.html)
+- [随手记交互原型](macos-editor-prototype.html)
 - [长期协作约定](AGENTS.md)
